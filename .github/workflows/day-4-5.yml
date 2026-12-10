@@ -1,0 +1,91 @@
+name: Day-4 Piece-5 CI
+
+# Day 4 Piece 5: OpenTelemetry tracing. Builds the API and runs the unit tests and the integration
+# tests (SQL Server 2022 in Docker), including the tracing tests (spans captured in memory; no
+# collector is needed, the OTLP exporter's failed sends do not affect the app).
+on:
+  push:
+    branches:
+      - main
+      - 'day-4/**'
+    paths:
+      - 'day-4/piece-5/**'
+      - '.github/workflows/day-4-5.yml'
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'day-4/piece-5/**'
+      - '.github/workflows/day-4-5.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: day-4-5-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  WORKDIR: day-4/piece-5
+  UNIT_TESTS: tests/Quotes.Tests.Unit/Quotes.Tests.Unit.csproj
+  INTEGRATION_TESTS: tests/Quotes.Tests.Integration/Quotes.Tests.Integration.csproj
+  SQL_SERVER_IMAGE: mcr.microsoft.com/mssql/server:2022-latest
+
+jobs:
+  build-and-test:
+    name: Build and test (OpenTelemetry)
+    # ubuntu-latest ships Docker, which Testcontainers uses to run SQL Server 2022.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ${{ env.WORKDIR }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Pull SQL Server 2022 image
+        run: docker pull "$SQL_SERVER_IMAGE"
+
+      - name: Restore
+        run: |
+          dotnet restore "$UNIT_TESTS"
+          dotnet restore "$INTEGRATION_TESTS"
+
+      - name: Build
+        run: |
+          dotnet build "$UNIT_TESTS" --no-restore --configuration Release
+          dotnet build "$INTEGRATION_TESTS" --no-restore --configuration Release
+
+      - name: Unit tests
+        run: >
+          dotnet test "$UNIT_TESTS" --no-build --configuration Release
+          --logger "trx;LogFileName=unit-test-results.trx"
+          --results-directory TestResults
+
+      - name: Integration tests (incl. logging and tracing tests)
+        if: always()
+        run: >
+          dotnet test "$INTEGRATION_TESTS" --no-build --configuration Release
+          --logger "trx;LogFileName=integration-test-results.trx"
+          --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: day-4-5-test-results
+          path: ${{ env.WORKDIR }}/TestResults/**/*.trx
+          if-no-files-found: error
