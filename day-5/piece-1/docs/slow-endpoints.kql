@@ -1,0 +1,44 @@
+// Day 5 bonus: find slow endpoints in Application Insights (portal: App Insights > Logs, KQL mode).
+// Both queries were run against the real QuoteApi resource to check that they parse and return data.
+// Tables: requests = incoming HTTP requests, dependencies = outgoing calls (SQL, HTTP), linked by operation_Id.
+
+// 1. Slow endpoints: which routes are slow, and for how many calls (p95, not just the average,
+//    so a few very slow calls are not hidden by many fast ones).
+requests
+| where timestamp > ago(24h)
+| summarize calls = sum(itemCount),
+            avg_ms = round(avg(duration), 1),
+            p95_ms = round(percentile(duration, 95), 1),
+            max_ms = round(max(duration), 1)
+    by name
+| where p95_ms > 300 and calls >= 5            // tune: what "slow" means for this API
+| order by p95_ms desc
+
+// 2. N+1 detector: the signature found in Jaeger. Not slow SQL, but MANY SQL calls per request.
+//    GET /api/authors before the fix: ~201 SQL calls per request; after: 1.
+let window = ago(24h);
+requests
+| where timestamp > window
+| project operation_Id, endpoint = name, request_ms = duration
+| join kind=leftouter (
+    dependencies
+    | where timestamp > window
+    | where type == "SQL"
+    | summarize sql_calls = count(), sql_ms = sum(duration) by operation_Id
+  ) on operation_Id
+| extend sql_calls = coalesce(sql_calls, 0), sql_ms = coalesce(sql_ms, 0.0)
+| summarize requests = count(),
+            avg_sql_calls = round(avg(sql_calls), 1),
+            max_sql_calls = max(sql_calls),
+            avg_request_ms = round(avg(request_ms), 1),
+            avg_sql_ms = round(avg(sql_ms), 1)
+    by endpoint
+| where avg_sql_calls > 10                      // more than ~10 queries per request: look for a loop
+| order by avg_sql_calls desc
+
+// 3. Drill into one slow request: every SQL call it made, in order (paste an operation_Id from query 1 or 2).
+dependencies
+| where operation_Id == "<operation_Id>"
+| where type == "SQL"
+| order by timestamp asc
+| project timestamp, duration, target, data     // data = the SQL text
