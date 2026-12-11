@@ -1,0 +1,2 @@
+# azd environment: holds the subscription id and the GENERATED SECRETS (SQL password, JWT key).
+.azure/
