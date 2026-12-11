@@ -1,0 +1,49 @@
+// Day 4 Piece 6: KQL for QuotesApi in Application Insights (portal: App Insights > Logs).
+// Table names are the App Insights ones: requests, dependencies, traces (= log lines), exceptions.
+// Run one query at a time: select it and press "Run".
+
+// 1. Everything one user did in the last 15 minutes, in order (log lines carry UserId).
+//    UserId is the API's owner ID: "local:<user id>" or "entra:<object id>".
+traces
+| where timestamp > ago(15m)
+| where customDimensions.UserId == "local:1"
+| order by timestamp asc
+| project timestamp, severityLevel, message, operation_Id, category = customDimensions.CategoryName
+
+// 2. Requests of that user (the request span carries enduser.id -> user_AuthenticatedId).
+requests
+| where timestamp > ago(1h)
+| where user_AuthenticatedId == "local:1"
+| order by timestamp asc
+| project timestamp, name, resultCode, duration, operation_Id
+
+// 3. From a console log line to its full story: paste the TraceId from the log line.
+//    operation_Id in App Insights is the same 32-character W3C trace ID.
+union requests, dependencies, traces, exceptions
+| where operation_Id == "<TraceId from the log line>"
+| order by timestamp asc
+| project timestamp, itemType, name, message, duration, resultCode
+
+// 4. What the alert evaluates: average duration of POST /api/quotes per 5 minutes.
+requests
+| where timestamp > ago(1h)
+| where name in ("POST /api/quotes/", "POST /api/quotes")
+| summarize avg_ms = avg(duration), p95_ms = percentile(duration, 95), count() by bin(timestamp, 5m)
+| order by timestamp asc
+| render timechart
+
+// 5. Where the time goes in slow POST /api/quotes calls: SQL dependencies inside them.
+let slow = requests
+    | where timestamp > ago(1h)
+    | where name in ("POST /api/quotes/", "POST /api/quotes") and duration > 500
+    | project operation_Id;
+dependencies
+| where operation_Id in (slow)
+| summarize avg_ms = avg(duration), calls = count() by type, target, name
+| order by avg_ms desc
+
+// 6. Refresh-token reuse (possible stolen token): the SECURITY warning from RefreshTokenService.
+traces
+| where timestamp > ago(24h)
+| where message startswith "SECURITY: refresh token reuse"
+| project timestamp, UserId = customDimensions.UserId, FamilyId = customDimensions.FamilyId, operation_Id

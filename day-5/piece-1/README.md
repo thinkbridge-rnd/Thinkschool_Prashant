@@ -185,7 +185,7 @@ Against the fix, both tests pass. The test turns "look at Jaeger" into a check t
 
 ## Bonus — KQL for App Insights
 
-`docs/slow-endpoints.kql` holds three queries. Both main queries were run against the real **QuoteApi** App Insights resource to confirm they parse and return data.
+`docs/slow-endpoints.kql` holds four queries. Queries 1–3 were run against the real **QuoteApi** App Insights resource to confirm they parse and return data.
 
 1. **Slow endpoints:** p95 and average duration per route over 24 hours, filtered to p95 > 300 ms.
 2. **N+1 detector:** joins `requests` to their SQL `dependencies` on `operation_Id` and counts SQL calls per request per endpoint. This is the signature Jaeger showed: not slow SQL, but *many* SQL calls.
@@ -209,7 +209,8 @@ Against the fix, both tests pass. The test turns "look at Jaeger" into a check t
    ```
 
    Before the fix, `GET api/authors` would show `avg_sql_calls ≈ 201`; after, 1.
-3. **Drill-down:** every SQL call of one request, in order, with its SQL text.
+3. **"Slow in our own code" detector:** request time minus dependency time, per endpoint. It finds the `Thread.Sleep` pattern ([docs/thread-sleep-experiment.md](docs/thread-sleep-experiment.md)): a slow request whose SQL is fast. Run against the real data, it puts `POST /api/auth/login` on top (~60 % of the time in its own code). That is BCrypt hashing, which is slow on purpose.
+4. **Drill-down:** every SQL call of one request, in order, with its SQL text.
 
 This piece's app exports to Jaeger only; App Insights export was added in Day 4 Piece 6. The queries work on any app that sends to App Insights.
 

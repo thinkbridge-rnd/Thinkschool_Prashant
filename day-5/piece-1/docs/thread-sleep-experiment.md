@@ -113,6 +113,10 @@ The database spans took only about 35 ms (about 2 % of the request), so the data
 
 The database now accounts for about a third of the request, not 3 %. The 1.5 s of waiting outside the database is gone.
 
+## Bonus — find similar endpoints in App Insights
+
+Query 3 in [slow-endpoints.kql](slow-endpoints.kql) looks for this same signature across every endpoint: requests that are slow while their dependencies are fast. For each endpoint it computes `own_code_ms = request time − dependency time` and keeps the endpoints that average over 300 ms with more than half of that time in their own code.
+
 ## Conclusion
 
 - OpenTelemetry collected both the request span and the database spans.

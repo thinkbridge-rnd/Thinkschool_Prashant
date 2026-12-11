@@ -1,0 +1,2 @@
+# Secrets for docker compose: never commit. .env.example shows the keys.
+.env

@@ -1,0 +1,92 @@
+name: Day-5 Piece-2 CI
+
+# Day 5 Piece 2: container image from `dotnet publish /t:PublishContainer` (no Dockerfile).
+# Builds the image, starts it next to SQL Server 2022 with compose.yaml, and checks that the container really is
+# the API: /health is Healthy (database included), migrations ran, and the anonymous quotes endpoint answers.
+on:
+  push:
+    branches:
+      - main
+      - 'day-5/**'
+      - 'day-5-*'
+    paths:
+      - 'day-5/piece-2/**'
+      - '.github/workflows/day-5-2.yml'
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'day-5/piece-2/**'
+      - '.github/workflows/day-5-2.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: day-5-2-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  WORKDIR: day-5/piece-2
+
+jobs:
+  container:
+    name: Build and run the container image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ${{ env.WORKDIR }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish the container image (no Dockerfile)
+        working-directory: ${{ env.WORKDIR }}/QuotesApi
+        run: dotnet publish --os linux --arch x64 /t:PublishContainer
+
+      - name: Show the image
+        run: docker image ls quotes-api
+
+      - name: Throw-away secrets for this run
+        # Generated per run, never stored. compose.yaml reads them from .env.
+        run: |
+          echo "MSSQL_SA_PASSWORD=Ci1!$(openssl rand -hex 12)" > .env
+          echo "JWT_SIGNING_KEY=$(openssl rand -base64 32)" >> .env
+
+      - name: Start SQL Server + the API
+        run: docker compose up -d --wait --wait-timeout 180
+
+      - name: /health is Healthy and is this app
+        run: |
+          for i in $(seq 1 30); do
+            body=$(curl -fsS http://localhost:8080/health) && break
+            sleep 2
+          done
+          echo "$body"
+          echo "$body" | jq -e '.status == "Healthy" and .service == "QuotesApi" and .version == "0.1.0" and .checks.database.status == "Healthy"'
+
+      - name: The real API answers
+        run: |
+          curl -fsS "http://localhost:8080/api/quotes?page=1&size=5" | jq -e '.page == 1 and .size == 5'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/auth/me)" = "401"
+
+      - name: Container logs
+        if: always()
+        run: docker compose logs api
+
+      - name: Stop
+        if: always()
+        run: docker compose down -v

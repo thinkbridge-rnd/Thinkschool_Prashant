@@ -1,5 +1,5 @@
 // Day 5 bonus: find slow endpoints in Application Insights (portal: App Insights > Logs, KQL mode).
-// Both queries were run against the real QuoteApi resource to check that they parse and return data.
+// Queries 1-3 were run against the real QuoteApi resource to check that they parse and return data.
 // Tables: requests = incoming HTTP requests, dependencies = outgoing calls (SQL, HTTP), linked by operation_Id.
 
 // 1. Slow endpoints: which routes are slow, and for how many calls (p95, not just the average,
@@ -36,7 +36,34 @@ requests
 | where avg_sql_calls > 10                      // more than ~10 queries per request: look for a loop
 | order by avg_sql_calls desc
 
-// 3. Drill into one slow request: every SQL call it made, in order (paste an operation_Id from query 1 or 2).
+// 3. "Slow in our own code" detector: the Thread.Sleep signature (docs/thread-sleep-experiment.md).
+//    The request is slow, but its dependencies (SQL, HTTP) are fast, so the time goes to the app's own
+//    code: blocking waits, CPU-heavy work, lock contention. own_code_ms = request time minus dependency time.
+//    GET /api/quotes with Thread.Sleep(1500): ~1,650 ms in our own code, ~97 % of the request.
+//    Note: when dependencies run in parallel, dep_ms can exceed request_ms; max_of(..., 0) clamps that.
+let window = ago(24h);
+requests
+| where timestamp > window
+| project operation_Id, endpoint = name, request_ms = duration
+| join kind=leftouter (
+    dependencies
+    | where timestamp > window
+    | summarize dep_calls = count(), dep_ms = sum(duration) by operation_Id
+  ) on operation_Id
+| extend dep_calls = coalesce(dep_calls, 0), dep_ms = coalesce(dep_ms, 0.0)
+| extend own_code_ms = max_of(request_ms - dep_ms, 0.0)
+| summarize requests = count(),
+            p95_request_ms = round(percentile(request_ms, 95), 1),
+            avg_request_ms = round(avg(request_ms), 1),
+            avg_dep_ms = round(avg(dep_ms), 1),
+            avg_own_code_ms = round(avg(own_code_ms), 1),
+            avg_dep_calls = round(avg(dep_calls), 1)
+    by endpoint
+| extend own_code_pct = round(100.0 * avg_own_code_ms / avg_request_ms, 1)
+| where avg_request_ms > 300 and own_code_pct > 50   // slow, AND mostly not waiting on dependencies
+| order by avg_own_code_ms desc
+
+// 4. Drill into one slow request: every SQL call it made, in order (paste an operation_Id from query 1, 2 or 3).
 dependencies
 | where operation_Id == "<operation_Id>"
 | where type == "SQL"
