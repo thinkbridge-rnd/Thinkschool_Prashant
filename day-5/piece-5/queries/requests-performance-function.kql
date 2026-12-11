@@ -1,0 +1,13 @@
+// Day 5 Piece 5: the same query, for the Log Analytics WORKSPACE behind Application Insights,
+// to save as a function (Logs -> Save -> Save as function -> name: EndpointLatency).
+// In the workspace, App Insights tables have other names:
+//   requests -> AppRequests, timestamp -> TimeGenerated, duration -> DurationMs, name -> Name
+// Usage after saving: EndpointLatency
+AppRequests
+| where TimeGenerated > ago(30m)
+| summarize
+    count(),
+    p50 = percentile(DurationMs, 50),
+    p99 = percentile(DurationMs, 99)
+    by Name
+| order by p99 desc

@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+#
+# Day 5 Piece 4: the azd project file. "azd up" reads it to know WHAT to build and WHERE to run it:
+#   provision  -> infra/main.bicep (+ infra/main.parameters.json)
+#   package    -> the .NET project below, built into a container image by "dotnet publish /t:PublishContainer"
+#                 (no Dockerfile: azd sees a .NET project with no Dockerfile and uses the SDK container build)
+#   deploy     -> pushes the image to the registry from the Bicep output AZURE_CONTAINER_REGISTRY_ENDPOINT,
+#                 then sets it on the container app tagged azd-service-name: quotes-api (a new revision)
+
+name: quotes-api
+metadata:
+  template: azd-init@1.40.2
+
+services:
+  quotes-api:            # the service name; the Bicep tags the container app with azd-service-name: quotes-api
+    project: ./QuotesApi # edited after "azd init": point the service at the API project folder
+    language: dotnet
+    host: containerapp

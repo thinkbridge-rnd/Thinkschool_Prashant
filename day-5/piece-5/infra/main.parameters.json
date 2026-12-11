@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "environmentName": {
+      "value": "${AZURE_ENV_NAME}"
+    },
+    "location": {
+      "value": "${AZURE_LOCATION}"
+    },
+    "quotesApiExists": {
+      "value": "${SERVICE_QUOTES_API_RESOURCE_EXISTS=false}"
+    },
+    "existingEnvironmentName": {
+      "value": "${EXISTING_CONTAINER_APPS_ENVIRONMENT}"
+    },
+    "existingEnvironmentResourceGroup": {
+      "value": "${EXISTING_CONTAINER_APPS_ENVIRONMENT_RG}"
+    },
+    "existingAppInsightsName": {
+      "value": "${EXISTING_APPLICATIONINSIGHTS_NAME}"
+    },
+    "existingAppInsightsResourceGroup": {
+      "value": "${EXISTING_APPLICATIONINSIGHTS_RG}"
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.49.2.45890",
+      "templateHash": "6724035800570952507"
+    }
+  },
+  "resources": [],
+  "outputs": {
+    "AZURE_CONTAINER_REGISTRY_ENDPOINT": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.ContainerRegistry/registries', 'cr5tfm2zqx4orac'), '2023-07-01').loginServer]"
+    },
+    "AZURE_RESOURCE_QUOTES_API_ID": {
+      "type": "string",
+      "value": "[resourceId('Microsoft.App/containerApps', 'quotes-api-azd')]"
+    },
+    "AZURE_CONTAINER_APPS_ENVIRONMENT_ID": {
+      "type": "string",
+      "value": "[extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', subscription().subscriptionId, 'thinkschool-rg'), 'Microsoft.App/managedEnvironments', 'thinkschool-env')]"
+    }
+  }
+}
