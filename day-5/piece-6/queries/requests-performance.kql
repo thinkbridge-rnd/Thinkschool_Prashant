@@ -1,0 +1,12 @@
+// Day 5 Piece 5: request count and latency per endpoint, slowest p99 first.
+// Run in: Application Insights (QuoteApi) -> Monitoring -> Logs.
+// "requests" = one row per incoming HTTP request, written by the ASP.NET Core instrumentation
+// through the Azure Monitor OpenTelemetry exporter. duration is in milliseconds.
+requests
+| where timestamp > ago(30m)
+| summarize
+    count(),
+    p50 = percentile(duration, 50),
+    p99 = percentile(duration, 99)
+    by name
+| order by p99 desc
