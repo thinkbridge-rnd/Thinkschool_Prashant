@@ -134,16 +134,3 @@ ORDER BY Tag;
 "Combined, distinct" is UNION, not UNION ALL.
 - `mind` is in both categories and is listed once: UNION returns 7 rows, UNION ALL returns 8.
 - The SELECT has only the tag name. With the category name added, the two `mind` rows would differ and both would stay.
-
-## Files changed
-
-| File | Change | Why |
-|---|---|---|
-| `QuotesApi/Domain/Category.cs` | **New**: `Id`, `Name` | A category is its own thing (a group of tags), so it gets its own table instead of a text column repeated on every tag |
-| `QuotesApi/Domain/Tag.cs` | **New**: `Id`, `CategoryId`, `Name` | The questions need tags; each tag points to its category by foreign key |
-| `QuotesApi/Domain/QuoteTag.cs` | **New**: `QuoteId`, `TagId` | A quote has many tags and a tag is on many quotes, so they need a link table |
-| `QuotesApi/Infrastructure/QuotesDbContext.cs` | Maps `Categories` (unique `Name`), `Tags` (foreign key to `Categories`, unique `(CategoryId, Name)`, a category with tags can't be deleted) and `QuoteTags` (key `(QuoteId, TagId)`, cascade delete) | The same tag name may exist in two categories, but not twice in one, and a quote can't carry the same tag twice |
-| `QuotesApi/Migrations/*_AddCategoriesAndTags.cs` (+ Designer, snapshot) | **New**, generated | Creates the three tables. It only adds tables, so no existing data is touched and no hand edit was needed. |
-| `sql/02-seed-tags.sql` | **New** | Adds the categories and tags, then tags the quotes already in the database, matched by author and text because Ids differ between databases |
-| `sql/03-set-operations.sql` | **New** | The three questions |
-| `sql/02-window-functions.sql`, `sql/03-running-count-and-gap.sql` | Removed from this copy | They belong to Piece 2 |
