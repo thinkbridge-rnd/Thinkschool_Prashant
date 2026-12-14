@@ -6,16 +6,19 @@ Three business questions, turned into SQL with UNION, INTERSECT and EXCEPT:
 2. Which authors are in both the 'classic' and the 'modern' sets?
 3. What is the combined, distinct tag list across two categories?
 
-This piece uses the same local `QuotesDay7` database and the quotes already in it. It adds tags, which the schema did not have.
+This piece uses the same local `QuotesDay7` database and the quotes already in it. It adds categories and tags, which the schema did not have.
 
 ## Schema change
 
 ```
 Authors (Id, Name)
 Quotes  (Id, AuthorId → Authors, Text, CreatedAt, IsDeleted, OwnerId)
-Tags      (Id, Category, Name)        NEW: unique (Category, Name)
-QuoteTags (QuoteId → Quotes, TagId → Tags)   NEW: primary key (QuoteId, TagId), many-to-many
+Categories (Id, Name)                          NEW: unique Name
+Tags       (Id, CategoryId → Categories, Name) NEW: unique (CategoryId, Name)
+QuoteTags  (QuoteId → Quotes, TagId → Tags)    NEW: primary key (QuoteId, TagId), many-to-many
 ```
+
+A **category** is a group of tags. A **tag** is the label put on a quote, and it belongs to one category. Quotes link only to tags, never directly to a category.
 
 | Category | Tags | Used for |
 |---|---|---|
@@ -26,7 +29,7 @@ QuoteTags (QuoteId → Quotes, TagId → Tags)   NEW: primary key (QuoteId, TagI
 ## Run it (PowerShell)
 
 ```powershell
-# 1. Create the Tags and QuoteTags tables (migration AddTags)
+# 1. Create the Categories, Tags and QuoteTags tables (migration AddCategoriesAndTags)
 cd d:\thinkSchool\day-7\piece-3\QuotesApi
 $env:ASPNETCORE_ENVIRONMENT = "Development"
 $env:KeyVault__Uri = ""
@@ -79,13 +82,15 @@ WITH Both AS (
     FROM dbo.Quotes AS q
     INNER JOIN dbo.QuoteTags AS qt ON qt.QuoteId = q.Id
     INNER JOIN dbo.Tags      AS t  ON t.Id = qt.TagId
-    WHERE q.IsDeleted = 0 AND t.Category = N'era' AND t.Name = N'classic'
+    INNER JOIN dbo.Categories AS c ON c.Id = t.CategoryId
+    WHERE q.IsDeleted = 0 AND c.Name = N'era' AND t.Name = N'classic'
     INTERSECT
     SELECT q.AuthorId
     FROM dbo.Quotes AS q
     INNER JOIN dbo.QuoteTags AS qt ON qt.QuoteId = q.Id
     INNER JOIN dbo.Tags      AS t  ON t.Id = qt.TagId
-    WHERE q.IsDeleted = 0 AND t.Category = N'era' AND t.Name = N'modern'
+    INNER JOIN dbo.Categories AS c ON c.Id = t.CategoryId
+    WHERE q.IsDeleted = 0 AND c.Name = N'era' AND t.Name = N'modern'
 )
 SELECT a.Id AS AuthorId, a.Name AS Author
 FROM Both AS b
@@ -106,9 +111,13 @@ ORDER BY a.Name;
 ### Q3. Distinct tags across the philosophy and science categories: `UNION`
 
 ```sql
-SELECT t.Name AS Tag FROM dbo.Tags AS t WHERE t.Category = N'philosophy'
+SELECT t.Name AS Tag
+FROM dbo.Tags AS t INNER JOIN dbo.Categories AS c ON c.Id = t.CategoryId
+WHERE c.Name = N'philosophy'
 UNION
-SELECT t.Name       FROM dbo.Tags AS t WHERE t.Category = N'science'
+SELECT t.Name
+FROM dbo.Tags AS t INNER JOIN dbo.Categories AS c ON c.Id = t.CategoryId
+WHERE c.Name = N'science'
 ORDER BY Tag;
 ```
 
@@ -124,16 +133,17 @@ ORDER BY Tag;
 
 "Combined, distinct" is UNION, not UNION ALL.
 - `mind` is in both categories and is listed once: UNION returns 7 rows, UNION ALL returns 8.
-- The SELECT has only `Name`. With `Category` added, the two `mind` rows would differ and both would stay.
+- The SELECT has only the tag name. With the category name added, the two `mind` rows would differ and both would stay.
 
 ## Files changed
 
 | File | Change | Why |
 |---|---|---|
-| `QuotesApi/Domain/Tag.cs` | **New**: `Id`, `Category`, `Name` | The questions need tags, and tags grouped in categories |
+| `QuotesApi/Domain/Category.cs` | **New**: `Id`, `Name` | A category is its own thing (a group of tags), so it gets its own table instead of a text column repeated on every tag |
+| `QuotesApi/Domain/Tag.cs` | **New**: `Id`, `CategoryId`, `Name` | The questions need tags; each tag points to its category by foreign key |
 | `QuotesApi/Domain/QuoteTag.cs` | **New**: `QuoteId`, `TagId` | A quote has many tags and a tag is on many quotes, so they need a link table |
-| `QuotesApi/Infrastructure/QuotesDbContext.cs` | Maps `Tags` (unique `(Category, Name)`) and `QuoteTags` (key `(QuoteId, TagId)`, foreign keys with cascade delete) | The same name may exist in two categories, but not twice in one, and a quote can't carry the same tag twice |
-| `QuotesApi/Migrations/*_AddTags.cs` (+ Designer, snapshot) | **New**, generated | Creates the two tables. It only adds tables, so no existing data is touched and no hand edit was needed. |
-| `sql/02-seed-tags.sql` | **New** | Tags the quotes already in the database, matched by author and text because Ids differ between databases |
+| `QuotesApi/Infrastructure/QuotesDbContext.cs` | Maps `Categories` (unique `Name`), `Tags` (foreign key to `Categories`, unique `(CategoryId, Name)`, a category with tags can't be deleted) and `QuoteTags` (key `(QuoteId, TagId)`, cascade delete) | The same tag name may exist in two categories, but not twice in one, and a quote can't carry the same tag twice |
+| `QuotesApi/Migrations/*_AddCategoriesAndTags.cs` (+ Designer, snapshot) | **New**, generated | Creates the three tables. It only adds tables, so no existing data is touched and no hand edit was needed. |
+| `sql/02-seed-tags.sql` | **New** | Adds the categories and tags, then tags the quotes already in the database, matched by author and text because Ids differ between databases |
 | `sql/03-set-operations.sql` | **New** | The three questions |
 | `sql/02-window-functions.sql`, `sql/03-running-count-and-gap.sql` | Removed from this copy | They belong to Piece 2 |

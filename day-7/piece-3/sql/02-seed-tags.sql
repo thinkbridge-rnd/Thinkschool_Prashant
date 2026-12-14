@@ -1,10 +1,10 @@
 /*
     Day 7 Piece 3: tags for the quotes already in QuotesDay7.
-    Run after 01-seed.sql (and after the AddTags migration has created Tags and QuoteTags):
+    Run after 01-seed.sql (and after the AddCategoriesAndTags migration has created Categories, Tags and QuoteTags):
 
         sqlcmd -S "localhost\SQLEXPRESS" -d QuotesDay7 -E -i sql\02-seed-tags.sql
 
-    Safe to run again: missing tags are added, and every quote-tag link is rebuilt from the list below.
+    Safe to run again: missing categories and tags are added, and every quote-tag link is rebuilt from the list below.
     Quotes are matched by author name + text, not by Id, because Ids differ between databases.
 
     Categories:
@@ -25,8 +25,14 @@ SET XACT_ABORT ON;
 
 BEGIN TRANSACTION;
 
-INSERT INTO dbo.Tags (Category, Name)
-SELECT v.Category, v.Name
+INSERT INTO dbo.Categories (Name)
+SELECT v.Name
+FROM (VALUES (N'era'), (N'philosophy'), (N'science')) AS v(Name)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.Categories c WHERE c.Name = v.Name);
+
+-- Each tag row names its category; the join turns that name into CategoryId.
+INSERT INTO dbo.Tags (CategoryId, Name)
+SELECT c.Id, v.Name
 FROM (VALUES
         (N'era',        N'classic'),
         (N'era',        N'modern'),
@@ -39,7 +45,8 @@ FROM (VALUES
         (N'science',    N'mind'),
         (N'science',    N'future')
      ) AS v(Category, Name)
-WHERE NOT EXISTS (SELECT 1 FROM dbo.Tags t WHERE t.Category = v.Category AND t.Name = v.Name);
+INNER JOIN dbo.Categories AS c ON c.Name = v.Category
+WHERE NOT EXISTS (SELECT 1 FROM dbo.Tags t WHERE t.CategoryId = c.Id AND t.Name = v.Name);
 
 DELETE FROM dbo.QuoteTags;
 
@@ -76,12 +83,14 @@ FROM (VALUES
      ) AS v(Author, TextStart, Category, TagName)
 INNER JOIN dbo.Authors AS a ON a.Name = v.Author
 INNER JOIN dbo.Quotes  AS q ON q.AuthorId = a.Id AND q.Text LIKE v.TextStart + N'%'
-INNER JOIN dbo.Tags    AS t ON t.Category = v.Category AND t.Name = v.TagName;
+INNER JOIN dbo.Categories AS c ON c.Name = v.Category
+INNER JOIN dbo.Tags    AS t ON t.CategoryId = c.Id AND t.Name = v.TagName;
 
 COMMIT TRANSACTION;
 
-SELECT t.Category, t.Name AS Tag, COUNT(qt.QuoteId) AS Quotes
-FROM dbo.Tags AS t
+SELECT c.Name AS Category, t.Name AS Tag, COUNT(qt.QuoteId) AS Quotes
+FROM dbo.Categories AS c
+INNER JOIN dbo.Tags AS t ON t.CategoryId = c.Id
 LEFT JOIN dbo.QuoteTags AS qt ON qt.TagId = t.Id
-GROUP BY t.Category, t.Name
-ORDER BY t.Category, t.Name;
+GROUP BY c.Name, t.Name
+ORDER BY c.Name, t.Name;

@@ -12,8 +12,8 @@ using QuotesApi.Infrastructure;
 namespace QuotesApi.Migrations
 {
     [DbContext(typeof(QuotesDbContext))]
-    [Migration("20261214110625_AddTags")]
-    partial class AddTags
+    [Migration("20261214114647_AddCategoriesAndTags")]
+    partial class AddCategoriesAndTags
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -44,6 +44,27 @@ namespace QuotesApi.Migrations
                         .IsUnique();
 
                     b.ToTable("Authors", (string)null);
+                });
+
+            modelBuilder.Entity("QuotesApi.Domain.Category", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Categories", (string)null);
                 });
 
             modelBuilder.Entity("QuotesApi.Domain.Quote", b =>
@@ -151,10 +172,8 @@ namespace QuotesApi.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)");
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -163,7 +182,7 @@ namespace QuotesApi.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Category", "Name")
+                    b.HasIndex("CategoryId", "Name")
                         .IsUnique();
 
                     b.ToTable("Tags", (string)null);
@@ -227,6 +246,15 @@ namespace QuotesApi.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("QuotesApi.Domain.Tag", b =>
+                {
+                    b.HasOne("QuotesApi.Domain.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

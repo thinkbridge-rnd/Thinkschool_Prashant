@@ -8,6 +8,7 @@ public sealed class QuotesDbContext(DbContextOptions<QuotesDbContext> options)
 {
     public DbSet<Quote> Quotes => Set<Quote>();
     public DbSet<Author> Authors => Set<Author>();
+    public DbSet<Category> Categories => Set<Category>();
     public DbSet<Tag> Tags => Set<Tag>();
     public DbSet<QuoteTag> QuoteTags => Set<QuoteTag>();
     public DbSet<User> Users => Set<User>();
@@ -48,13 +49,22 @@ public sealed class QuotesDbContext(DbContextOptions<QuotesDbContext> options)
         // Soft-deleted quotes are invisible to every normal query.
         quote.HasQueryFilter(x => !x.IsDeleted);
 
-        // Tags (Day 7 Piece 3): one row per (Category, Name).
+        // Categories (Day 7 Piece 3): groups of tags, one row per name.
+        var category = modelBuilder.Entity<Category>();
+        category.ToTable("Categories");
+        category.HasKey(x => x.Id);
+        category.Property(x => x.Name).IsRequired().HasMaxLength(Category.NameMaxLength);
+        category.HasIndex(x => x.Name).IsUnique();
+
+        // Tags: each belongs to one category; one row per (CategoryId, Name).
+        // That unique index starts with CategoryId, so it also serves the foreign key.
+        // A category that still has tags cannot be deleted.
         var tag = modelBuilder.Entity<Tag>();
         tag.ToTable("Tags");
         tag.HasKey(x => x.Id);
         tag.Property(x => x.Name).IsRequired().HasMaxLength(Tag.NameMaxLength);
-        tag.Property(x => x.Category).IsRequired().HasMaxLength(Tag.CategoryMaxLength);
-        tag.HasIndex(x => new { x.Category, x.Name }).IsUnique();
+        tag.HasOne<Category>().WithMany().HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.Restrict);
+        tag.HasIndex(x => new { x.CategoryId, x.Name }).IsUnique();
 
         // Quote <-> Tag, many-to-many. Deleting a quote or a tag removes its links.
         // The key (QuoteId, TagId) serves lookups by quote; IX_QuoteTags_TagId serves lookups by tag.

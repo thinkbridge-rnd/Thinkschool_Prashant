@@ -6,7 +6,8 @@
     Schema:
         Authors (Id, Name)
         Quotes  (Id, AuthorId -> Authors, Text, CreatedAt, IsDeleted, OwnerId)
-        Tags    (Id, Category, Name)            unique (Category, Name)
+        Categories (Id, Name)                   unique Name
+        Tags    (Id, CategoryId -> Categories, Name)   unique (CategoryId, Name)
         QuoteTags (QuoteId -> Quotes, TagId -> Tags)
 
     UNION / INTERSECT / EXCEPT combine the results of two SELECTs with the same columns:
@@ -56,13 +57,15 @@ WITH Both AS (
     FROM dbo.Quotes AS q
     INNER JOIN dbo.QuoteTags AS qt ON qt.QuoteId = q.Id
     INNER JOIN dbo.Tags      AS t  ON t.Id = qt.TagId
-    WHERE q.IsDeleted = 0 AND t.Category = N'era' AND t.Name = N'classic'
+    INNER JOIN dbo.Categories AS c ON c.Id = t.CategoryId
+    WHERE q.IsDeleted = 0 AND c.Name = N'era' AND t.Name = N'classic'
     INTERSECT
     SELECT q.AuthorId
     FROM dbo.Quotes AS q
     INNER JOIN dbo.QuoteTags AS qt ON qt.QuoteId = q.Id
     INNER JOIN dbo.Tags      AS t  ON t.Id = qt.TagId
-    WHERE q.IsDeleted = 0 AND t.Category = N'era' AND t.Name = N'modern'
+    INNER JOIN dbo.Categories AS c ON c.Id = t.CategoryId
+    WHERE q.IsDeleted = 0 AND c.Name = N'era' AND t.Name = N'modern'
 )
 SELECT a.Id AS AuthorId, a.Name AS Author
 FROM Both AS b
@@ -76,16 +79,20 @@ ORDER BY a.Name;
 --     The set is over Name only; with Category in the SELECT, "mind" would be two different rows.
 -------------------------------------------------------------------------------
 PRINT 'Q3. Distinct tags across the philosophy and science categories (UNION)';
-SELECT t.Name AS Tag FROM dbo.Tags AS t WHERE t.Category = N'philosophy'
+SELECT t.Name AS Tag
+FROM dbo.Tags AS t INNER JOIN dbo.Categories AS c ON c.Id = t.CategoryId
+WHERE c.Name = N'philosophy'
 UNION
-SELECT t.Name       FROM dbo.Tags AS t WHERE t.Category = N'science'
+SELECT t.Name
+FROM dbo.Tags AS t INNER JOIN dbo.Categories AS c ON c.Id = t.CategoryId
+WHERE c.Name = N'science'
 ORDER BY Tag;  -- ORDER BY applies to the combined result and goes after the last SELECT
 
 -- For comparison: UNION ALL keeps the duplicate, so the count is one higher.
 SELECT
-    (SELECT COUNT(*) FROM (SELECT Name FROM dbo.Tags WHERE Category = N'philosophy'
+    (SELECT COUNT(*) FROM (SELECT t.Name FROM dbo.Tags t JOIN dbo.Categories c ON c.Id = t.CategoryId WHERE c.Name = N'philosophy'
                            UNION
-                           SELECT Name FROM dbo.Tags WHERE Category = N'science') AS u)  AS UnionCount,
-    (SELECT COUNT(*) FROM (SELECT Name FROM dbo.Tags WHERE Category = N'philosophy'
+                           SELECT t.Name FROM dbo.Tags t JOIN dbo.Categories c ON c.Id = t.CategoryId WHERE c.Name = N'science') AS u)  AS UnionCount,
+    (SELECT COUNT(*) FROM (SELECT t.Name FROM dbo.Tags t JOIN dbo.Categories c ON c.Id = t.CategoryId WHERE c.Name = N'philosophy'
                            UNION ALL
-                           SELECT Name FROM dbo.Tags WHERE Category = N'science') AS ua) AS UnionAllCount;
+                           SELECT t.Name FROM dbo.Tags t JOIN dbo.Categories c ON c.Id = t.CategoryId WHERE c.Name = N'science') AS ua) AS UnionAllCount;
