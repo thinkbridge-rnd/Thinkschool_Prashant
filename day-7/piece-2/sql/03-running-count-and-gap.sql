@@ -29,5 +29,7 @@ SELECT a.Name AS Author,
        q.Text
 FROM dbo.Quotes AS q
 INNER JOIN dbo.Authors AS a ON a.Id = q.AuthorId
-WHERE q.IsDeleted = 0
+-- WHERE q.IsDeleted = 0
+WHERE Q.IsDeleted = 0
+  AND Q.OwnerId = N'seed:day7'
 ORDER BY a.Name, q.CreatedAt, q.Id;
