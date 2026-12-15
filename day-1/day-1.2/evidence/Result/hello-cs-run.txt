@@ -1,0 +1,14 @@
+PS D:\thinkSchool\day-1\day-1.2\hello-cs> dotnet --list-sdks
+8.0.428 [C:\Program Files\dotnet\sdk]
+10.0.404 [C:\Program Files\dotnet\sdk]
+11.0.100 [C:\Program Files\dotnet\sdk]
+PS D:\thinkSchool\day-1\day-1.2\hello-cs> dotnet --version
+10.0.404
+PS D:\thinkSchool\day-1\day-1.2\hello-cs> dotnet build      
+Restore complete (0.4s)
+  hello-cs net10.0 succeeded (2.4s) → bin\Debug\net10.0\hello-cs.dll
+
+Build succeeded in 3.5s
+PS D:\thinkSchool\day-1\day-1.2\hello-cs> dotnet run
+Hello, Prashant!
+PS D:\thinkSchool\day-1\day-1.2\hello-cs>

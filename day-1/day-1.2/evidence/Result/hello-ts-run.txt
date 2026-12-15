@@ -1,0 +1,7 @@
+PS D:\thinkSchool\day-1\day-1.2\hello-cs> cd ..
+PS D:\thinkSchool\day-1\day-1.2> cd .\hello-ts\
+PS D:\thinkSchool\day-1\day-1.2\hello-ts> node --version
+v26.13.1
+PS D:\thinkSchool\day-1\day-1.2\hello-ts> node hello.ts
+Hello, Prashant!
+PS D:\thinkSchool\day-1\day-1.2\hello-ts> 

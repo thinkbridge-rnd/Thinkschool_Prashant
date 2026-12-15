@@ -1,1 +1,3 @@
-console.log("Hello, Prashant!");
+const UserName: string = "Prashant";
+
+console.log(`Hello, ${UserName}!`);
