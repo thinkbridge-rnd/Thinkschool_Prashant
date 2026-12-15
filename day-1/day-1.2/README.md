@@ -15,6 +15,7 @@ The same one-line program in two runtimes. This README compares **what each runt
 | 2 | TypeScript run command was wrong (`node.filename`) | Corrected to `node hello.ts` | Table above and [Proof that both run](#proof-that-both-run) |
 | 3 | No evidence of either program running | Added real terminal output of both programs (build, run, versions, files produced) | [evidence/hello-cs-run.txt](evidence/hello-cs-run.txt), [evidence/hello-ts-run.txt](evidence/hello-ts-run.txt) |
 | 4 | `hello-cs.csproj` targeted `net11.0` (preview) | Changed `<TargetFramework>` to `net10.0` (current LTS); verified it runs on the .NET 10 SDK alone | [hello-cs/hello-cs.csproj](hello-cs/hello-cs.csproj) |
+| 4b | `dotnet --version` showed 11 (newest SDK installed) | Added `global.json` pinning the .NET 10 SDK (`10.0.100`, `rollForward: latestFeature` → uses the latest 10.0.x, e.g. 10.0.404) for this folder only | [global.json](global.json) |
 | 5 | day-1.2 link broken (folder moved to `day-1/day-1.2`) | Link updated to the new path | `https://github.com/prashantgardhe/thinkbridge-thinkschool/tree/main/day-1/day-1.2` |
 
 ```csharp
