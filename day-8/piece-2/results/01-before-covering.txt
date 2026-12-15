@@ -1,0 +1,126 @@
+Changed database context to 'IndexesDay8'.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+SQL Server parse and compile time: 
+   CPU time = 0 ms, elapsed time = 0 ms.
+Id CreatedAt Likes
+-- --------- -----
+839 2026-11-09 10:37:00 4909
+1839 2026-10-14 17:57:00 909
+2839 2026-09-19 01:17:00 1909
+3839 2026-08-24 08:37:00 2909
+4839 2026-07-29 15:57:00 3909
+5839 2026-07-03 23:17:00 4909
+6839 2026-06-08 06:37:00 909
+7839 2026-05-13 13:57:00 1909
+8839 2026-04-17 21:17:00 2909
+9839 2026-03-23 04:37:00 3909
+10839 2026-02-25 11:57:00 4909
+11839 2026-01-30 19:17:00 909
+12839 2026-01-05 02:37:00 1909
+13839 2025-12-10 09:57:00 2909
+14839 2026-11-14 17:17:00 3909
+15839 2026-10-20 00:37:00 4909
+16839 2026-09-24 07:57:00 909
+17839 2026-08-29 15:17:00 1909
+18839 2026-08-03 22:37:00 2909
+19839 2026-07-09 05:57:00 3909
+20839 2026-06-13 13:17:00 4909
+21839 2026-05-18 20:37:00 909
+22839 2026-04-23 03:57:00 1909
+23839 2026-03-28 11:17:00 2909
+24839 2026-03-02 18:37:00 3909
+25839 2026-02-05 01:57:00 4909
+26839 2026-01-10 09:17:00 909
+27839 2025-12-15 16:37:00 1909
+28839 2026-11-19 23:57:00 2909
+29839 2026-10-25 07:17:00 3909
+30839 2026-09-29 14:37:00 4909
+31839 2026-09-03 21:57:00 909
+32839 2026-08-09 05:17:00 1909
+33839 2026-07-14 12:37:00 2909
+34839 2026-06-18 19:57:00 3909
+35839 2026-05-24 03:17:00 4909
+36839 2026-04-28 10:37:00 909
+37839 2026-04-02 17:57:00 1909
+38839 2026-03-08 01:17:00 2909
+39839 2026-02-10 08:37:00 3909
+40839 2026-01-15 15:57:00 4909
+41839 2025-12-20 23:17:00 909
+42839 2026-11-25 06:37:00 1909
+43839 2026-10-30 13:57:00 2909
+44839 2026-10-04 21:17:00 3909
+45839 2026-09-09 04:37:00 4909
+46839 2026-08-14 11:57:00 909
+47839 2026-07-19 19:17:00 1909
+48839 2026-06-24 02:37:00 2909
+49839 2026-05-29 09:57:00 3909
+50839 2026-05-03 17:17:00 4909
+51839 2026-04-08 00:37:00 909
+52839 2026-03-13 07:57:00 1909
+53839 2026-02-15 15:17:00 2909
+54839 2026-01-20 22:37:00 3909
+55839 2025-12-26 05:57:00 4909
+56839 2026-11-30 13:17:00 909
+57839 2026-11-04 20:37:00 1909
+58839 2026-10-10 03:57:00 2909
+59839 2026-09-14 11:17:00 3909
+60839 2026-08-19 18:37:00 4909
+61839 2026-07-25 01:57:00 909
+62839 2026-06-29 09:17:00 1909
+63839 2026-06-03 16:37:00 2909
+64839 2026-05-08 23:57:00 3909
+65839 2026-04-13 07:17:00 4909
+66839 2026-03-18 14:37:00 909
+67839 2026-02-20 21:57:00 1909
+68839 2026-01-26 05:17:00 2909
+69839 2025-12-31 12:37:00 3909
+70839 2025-12-05 19:57:00 4909
+71839 2026-11-10 03:17:00 909
+72839 2026-10-15 10:37:00 1909
+73839 2026-09-19 17:57:00 2909
+74839 2026-08-25 01:17:00 3909
+75839 2026-07-30 08:37:00 4909
+76839 2026-07-04 15:57:00 909
+77839 2026-06-08 23:17:00 1909
+78839 2026-05-14 06:37:00 2909
+79839 2026-04-18 13:57:00 3909
+80839 2026-03-23 21:17:00 4909
+81839 2026-02-26 04:37:00 909
+82839 2026-01-31 11:57:00 1909
+83839 2026-01-05 19:17:00 2909
+84839 2025-12-11 02:37:00 3909
+85839 2026-11-15 09:57:00 4909
+86839 2026-10-20 17:17:00 909
+87839 2026-09-25 00:37:00 1909
+88839 2026-08-30 07:57:00 2909
+89839 2026-08-04 15:17:00 3909
+90839 2026-07-09 22:37:00 4909
+91839 2026-06-14 05:57:00 909
+92839 2026-05-19 13:17:00 1909
+93839 2026-04-23 20:37:00 2909
+94839 2026-03-29 03:57:00 3909
+95839 2026-03-03 11:17:00 4909
+96839 2026-02-05 18:37:00 909
+97839 2026-01-11 01:57:00 1909
+98839 2025-12-16 09:17:00 2909
+99839 2026-11-20 16:37:00 3909
+Table 'Quotes'. Scan count 1, logical reads 317, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Rows Executes StmtText StmtId NodeId Parent PhysicalOp LogicalOp Argument DefinedValues EstimateRows EstimateIO EstimateCPU AvgRowSize TotalSubtreeCost OutputList Warnings Type Parallel EstimateExecutions
+---- -------- -------- ------ ------ ------ ---------- --------- -------- ------------- ------------ ---------- ----------- ---------- ---------------- ---------- -------- ---- -------- ------------------
+100 1 SELECT [Id],[CreatedAt],[Likes] FROM [dbo].[Quotes] WHERE [AuthorId]=@1 1 1 0 NULL NULL NULL NULL 100.0 NULL NULL NULL 0.32508734 NULL NULL SELECT 0 NULL
+100 1   |--Nested Loops(Inner Join, OUTER REFERENCES:([IndexesDay8].[dbo].[Quotes].[Id], [Expr1003]) WITH UNORDERED PREFETCH) 1 2 1 Nested Loops Inner Join OUTER REFERENCES:([IndexesDay8].[dbo].[Quotes].[Id], [Expr1003]) WITH UNORDERED PREFETCH NULL 100.0 0.0 4.1800001E-4 21 0.32508734 [IndexesDay8].[dbo].[Quotes].[Id], [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] NULL PLAN_ROW 0 1.0
+100 1        |--Index Seek(OBJECT:([IndexesDay8].[dbo].[Quotes].[IX_Quotes_AuthorId]), SEEK:([IndexesDay8].[dbo].[Quotes].[AuthorId]=(42)) ORDERED FORWARD) 1 4 2 Index Seek Index Seek OBJECT:([IndexesDay8].[dbo].[Quotes].[IX_Quotes_AuthorId]), SEEK:([IndexesDay8].[dbo].[Quotes].[AuthorId]=(42)) ORDERED FORWARD [IndexesDay8].[dbo].[Quotes].[Id] 100.0 0.003125 0.000267 11 0.003392 [IndexesDay8].[dbo].[Quotes].[Id] NULL PLAN_ROW 0 1.0
+100 100        |--Clustered Index Seek(OBJECT:([IndexesDay8].[dbo].[Quotes].[PK_Quotes]), SEEK:([IndexesDay8].[dbo].[Quotes].[Id]=[IndexesDay8].[dbo].[Quotes].[Id]) LOOKUP ORDERED FORWARD) 1 6 2 Clustered Index Seek Clustered Index Seek OBJECT:([IndexesDay8].[dbo].[Quotes].[PK_Quotes]), SEEK:([IndexesDay8].[dbo].[Quotes].[Id]=[IndexesDay8].[dbo].[Quotes].[Id]) LOOKUP ORDERED FORWARD [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] 1.0 0.003125 0.0001581 17 0.32127735 [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] NULL PLAN_ROW 0 100.0
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 1 ms.
+SQL Server parse and compile time: 
+   CPU time = 0 ms, elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
+
+ SQL Server Execution Times:
+   CPU time = 0 ms,  elapsed time = 0 ms.
