@@ -1,0 +1,42 @@
+  1 of 2 projects are up-to-date for restore.
+Test run for D:\thinkSchool-day-1-4\day-1\day-1.4\tests\OrderManagement.UnitTests\bin\Debug\net10.0\OrderManagement.UnitTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.5+1b188a7b0a (64-bit .NET 10.0.15)
+[xUnit.net 00:00:03.00]   Discovering: OrderManagement.UnitTests
+[xUnit.net 00:00:03.13]   Discovered:  OrderManagement.UnitTests
+[xUnit.net 00:00:03.19]   Starting:    OrderManagement.UnitTests
+[xUnit.net 00:00:03.74]   Finished:    OrderManagement.UnitTests
+  Passed OrderManagement.UnitTests.OrderServiceTests.OrderingExactlyTheRemainingStock_Succeeds_AndLeavesStockAtZero [418 ms]
+  Passed OrderManagement.UnitTests.OrderServiceTests.FailedSave_IsNotReportedAsSuccess [11 ms]
+  Passed OrderManagement.UnitTests.OrderServiceTests.UnknownCoupon_IsRejectedAsValidationError_NotACrash [3 ms]
+Test Run Successful.
+Total tests: 3
+     Passed: 3
+ Total time: 9.2122 Seconds
+  1 of 2 projects are up-to-date for restore.
+Test run for D:\thinkSchool-day-1-4\day-1\day-1.4\tests\OrderManagement.IntegrationTests\bin\Debug\net10.0\OrderManagement.IntegrationTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.5+1b188a7b0a (64-bit .NET 10.0.15)
+[xUnit.net 00:00:02.38]   Discovering: OrderManagement.IntegrationTests
+[xUnit.net 00:00:02.67]   Discovered:  OrderManagement.IntegrationTests
+[xUnit.net 00:00:02.72]   Starting:    OrderManagement.IntegrationTests
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Development
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: D:\thinkSchool-day-1-4\day-1\day-1.4\refactored\OrderManagement
+warn: OrderManagement.Services.OrderService[0]
+      Low stock for product 1: 0
+info: OrderManagement.Services.OrderService[0]
+      Order 1 created for customer 1, total 86.40
+info: OrderManagement.Services.OrderService[0]
+      Order confirmation queued for customer 1
+info: Microsoft.Hosting.Lifetime[0]
+      Application is shutting down...
+[xUnit.net 00:00:10.36]   Finished:    OrderManagement.IntegrationTests
+  Passed OrderManagement.IntegrationTests.OrdersApiTests.PostOrder_GoldCustomerBuysAllKeyboardsWithCoupon_Returns201WithCorrectTotals_AndSavesEverything [6 s]
+Test Run Successful.
+Total tests: 1
+     Passed: 1
+ Total time: 15.1334 Seconds

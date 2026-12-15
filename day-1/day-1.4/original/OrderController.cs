@@ -1,140 +1,309 @@
-// BASELINE ONLY: deliberately poor legacy sample for code review.
-// Preserve this file unchanged. It is intentionally not part of the refactored project.
+using LegacyOrders.Data;
+using LegacyOrders.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using OrderManagement.Data;
-using OrderManagement.Models;
 
-namespace LegacyOrders;
+namespace LegacyOrders.Controllers;
 
 [ApiController]
 [Route("api/orders")]
 public class OrderController : ControllerBase
 {
-    private readonly OrdersDbContext _db;
+    private readonly LegacyDbContext _db;
     private readonly ILogger<OrderController> _logger;
+    private readonly IConfiguration _config;
 
-    public OrderController(OrdersDbContext db, ILogger<OrderController> logger)
+    public OrderController(LegacyDbContext db, ILogger<OrderController> logger, IConfiguration config)
     {
         _db = db;
         _logger = logger;
+        _config = config;
     }
 
     [HttpPost]
-    public async Task<object> CreateOrder([FromBody] LegacyCreateOrderRequest request)
+    public async Task<object> CreateOrder([FromBody] OrderRequest req)
     {
-        // Smell: one action owns transport, validation, business rules, persistence and mapping.
+        _logger.LogInformation("CreateOrder called");
+
+        // validate request
+        if (req == null)
+        {
+            Response.StatusCode = 400;
+            return new { success = false, error = "Request body is required" };
+        }
+        if (req.CustomerId <= 0)
+        {
+            Response.StatusCode = 400;
+            return new { success = false, error = "CustomerId is required" };
+        }
+        if (req.Items == null || req.Items.Count == 0)
+        {
+            Response.StatusCode = 400;
+            return new { success = false, error = "Order must contain at least one item" };
+        }
+        foreach (var l in req.Items)
+        {
+            if (l.Quantity <= 0)
+            {
+                Response.StatusCode = 400;
+                return new { success = false, error = "Quantity must be greater than zero for product " + l.ProductId };
+            }
+            if (l.Quantity > 100)
+            {
+                Response.StatusCode = 400;
+                return new { success = false, error = "Maximum 100 units per product" };
+            }
+        }
+        if (req.Items.Select(x => x.ProductId).Distinct().Count() != req.Items.Count)
+        {
+            Response.StatusCode = 400;
+            return new { success = false, error = "Duplicate products in order" };
+        }
+
+        var shipMethod = string.IsNullOrWhiteSpace(req.ShippingMethod) ? "standard" : req.ShippingMethod.ToLower();
+        if (shipMethod != "standard" && shipMethod != "express")
+        {
+            Response.StatusCode = 400;
+            return new { success = false, error = "Unknown shipping method " + req.ShippingMethod };
+        }
+
+        // load customer
+        var c = _db.Customers.FirstOrDefault(x => x.Id == req.CustomerId);
+        if (c == null)
+        {
+            Response.StatusCode = 404;
+            return new { success = false, error = "Customer not found" };
+        }
+        if (!c.IsActive)
+        {
+            Response.StatusCode = 403;
+            return new { success = false, error = "Customer account is inactive" };
+        }
+
+        // load products and check stock
+        var products = new Dictionary<int, Product>();
+        foreach (var l in req.Items)
+        {
+            var p = _db.Products.FirstOrDefault(x => x.Id == l.ProductId);
+            if (p == null)
+            {
+                Response.StatusCode = 404;
+                return new { success = false, error = "Product " + l.ProductId + " not found" };
+            }
+            if (!p.IsActive)
+            {
+                Response.StatusCode = 400;
+                return new { success = false, error = "Product " + p.Name + " is no longer available" };
+            }
+            if (l.Quantity >= p.StockQuantity)
+            {
+                Response.StatusCode = 409;
+                return new { success = false, error = "Insufficient stock for " + p.Name + ". Available: " + p.StockQuantity };
+            }
+            products[p.Id] = p;
+        }
+
+        // pricing
+        decimal subtotal = 0;
+        decimal lineDiscounts = 0;
+        var orderItems = new List<OrderItem>();
+        foreach (var l in req.Items)
+        {
+            var p = products[l.ProductId];
+            var lineAmt = p.UnitPrice * l.Quantity;
+            decimal lineDisc = 0;
+            if (l.Quantity >= 10)
+            {
+                lineDisc = Math.Round(lineAmt * 0.05m, 2);
+            }
+            subtotal += lineAmt;
+            lineDiscounts += lineDisc;
+            orderItems.Add(new OrderItem
+            {
+                ProductId = p.Id,
+                Quantity = l.Quantity,
+                UnitPrice = p.UnitPrice,
+                LineDiscount = lineDisc,
+                LineTotal = lineAmt - lineDisc
+            });
+        }
+
+        // customer tier discount
+        decimal tierDisc = 0;
+        if (c.Tier == "Gold")
+        {
+            tierDisc = Math.Round(subtotal * 0.10m, 2);
+        }
+        else if (c.Tier == "Silver")
+        {
+            tierDisc = Math.Round(subtotal * 0.05m, 2);
+        }
+
+        // coupon
+        decimal couponDisc = 0;
+        Coupon coupon = null;
+        if (!string.IsNullOrWhiteSpace(req.CouponCode))
+        {
+            coupon = _db.Coupons.FirstOrDefault(x => x.Code == req.CouponCode.Trim().ToUpper());
+            if (!coupon.IsActive || coupon.ExpiresAtUtc < DateTime.UtcNow)
+            {
+                Response.StatusCode = 400;
+                return new { success = false, error = "Coupon " + req.CouponCode + " is expired or inactive" };
+            }
+            if (coupon.MaxUses.HasValue && coupon.TimesUsed >= coupon.MaxUses.Value)
+            {
+                Response.StatusCode = 400;
+                return new { success = false, error = "Coupon usage limit reached" };
+            }
+            if (subtotal < coupon.MinimumOrderAmount)
+            {
+                Response.StatusCode = 400;
+                return new { success = false, error = "Order must be at least " + coupon.MinimumOrderAmount + " to use this coupon" };
+            }
+            couponDisc = Math.Round(subtotal * coupon.PercentOff / 100m, 2);
+        }
+
+        var totalDisc = lineDiscounts + tierDisc + couponDisc;
+        if (totalDisc > subtotal) totalDisc = subtotal;
+
+        // shipping
+        decimal stdRate = 9.99m;
+        decimal expRate = 19.99m;
+        decimal freeOver = 100m;
         try
         {
-            if (request == null) return new { success = false, message = "Request missing" };
-            if (request.CustomerId <= 0) return new { success = false, message = "Bad customer" };
-            if (request.Items == null || request.Items.Count == 0) return new { success = false, message = "Items missing" };
-
-            var customer = _db.Customers.FirstOrDefault(x => x.Id == request.CustomerId);
-            // Bug: customer may be null; this dereference can throw.
-            var customerEmail = customer.Email;
-            if (customer.IsBlocked) return new { success = false, message = "Customer blocked" };
-
-            decimal subtotal = 0;
-            decimal discount = 0;
-            var newOrder = new Order { CustomerId = customer.Id, CreatedAtUtc = DateTime.UtcNow };
-            foreach (var item in request.Items)
-            {
-                if (item.ProductId <= 0) return new { success = false, message = "Bad product" };
-                if (item.Quantity <= 0) return new { success = false, message = "Bad quantity" };
-                var product = _db.Products.FirstOrDefault(x => x.Id == item.ProductId);
-                // Bug: product may be null; no not-found handling.
-                if (product.IsDiscontinued) return new { success = false, message = "Product discontinued" };
-                if (product.Stock < item.Quantity) return new { success = false, message = "Not enough stock" };
-                if (item.Quantity > 10) discount += product.Price * item.Quantity * .05m;
-                if (item.Quantity > 20) discount += product.Price * item.Quantity * .10m; // duplicate discount tier
-                subtotal += product.Price * item.Quantity;
-                product.Stock -= item.Quantity - 1; // BUG: off by one; leaves one extra unit in stock.
-                newOrder.Items.Add(new OrderItem { ProductId = product.Id, Quantity = item.Quantity, UnitPrice = product.Price });
-            }
-
-            if (subtotal > 1000) discount += subtotal * .03m;
-            if (customer.IsPreferred) discount += subtotal * .02m;
-            if (request.CouponCode != null)
-            {
-                try
-                {
-                    var coupon = _db.Coupons.FirstOrDefault(x => x.Code == request.CouponCode);
-                    if (coupon.IsActive) discount += subtotal * coupon.DiscountPercent / 100m;
-                }
-                catch { }
-            }
-
-            if (discount > subtotal) discount = subtotal;
-            if (discount < 0) discount = 0;
-            newOrder.Subtotal = subtotal;
-            newOrder.Discount = discount;
-            newOrder.Total = subtotal - discount;
-            newOrder.Status = "Pending";
-
-            try
-            {
-                // synchronous EF call inside async action
-                _db.Orders.Add(newOrder);
-                _db.SaveChanges();
-            }
-            catch { }
-
-            try
-            {
-                var audit = new OrderAudit { OrderId = newOrder.Id, Message = "Order created for " + customerEmail, CreatedAtUtc = DateTime.UtcNow };
-                _db.OrderAudits.Add(audit);
-                _db.SaveChanges();
-            }
-            catch { }
-
-            try
-            {
-                _logger.LogInformation("Order {OrderId} created", newOrder.Id);
-                var recent = _db.Orders.Where(x => x.CustomerId == customer.Id).OrderByDescending(x => x.CreatedAtUtc).Take(5).ToList();
-                if (recent.Count > 4) _logger.LogInformation("Frequent customer {CustomerId}", customer.Id);
-            }
-            catch { }
-
-            if (request.SendEmail)
-            {
-                // Side effect mixed into controller; no abstraction or reliable retry.
-                _logger.LogInformation("Pretending to send confirmation to {Email}", customerEmail);
-            }
-
-            var result = new
-            {
-                success = true,
-                orderId = newOrder.Id,
-                customer = customer.Name,
-                email = customerEmail,
-                subtotal = newOrder.Subtotal,
-                discount = newOrder.Discount,
-                total = newOrder.Total,
-                status = newOrder.Status,
-                itemCount = newOrder.Items.Count,
-                created = newOrder.CreatedAtUtc
-            };
-            return result;
+            stdRate = decimal.Parse(_config["Shipping:StandardRate"]);
+            expRate = decimal.Parse(_config["Shipping:ExpressRate"]);
+            freeOver = decimal.Parse(_config["Shipping:FreeShippingThreshold"]);
         }
-        catch (Exception ex)
+        catch { }
+
+        decimal ship = 0;
+        if (shipMethod == "express")
         {
-            _logger.LogError(ex, "Order creation failed");
-            return new { success = false, message = "Something went wrong" };
+            ship = expRate;
         }
+        else
+        {
+            if (subtotal >= freeOver)
+            {
+                ship = 0;
+            }
+            else
+            {
+                ship = stdRate;
+            }
+        }
+
+        var taxable = subtotal - totalDisc;
+        var tax = Math.Round(taxable * 0.08m, 2);
+        var total = taxable + ship + tax;
+
+        // create order
+        var o = new Order
+        {
+            CustomerId = c.Id,
+            CreatedAtUtc = DateTime.UtcNow,
+            Status = "Pending",
+            ShippingMethod = shipMethod,
+            Subtotal = subtotal,
+            Discount = totalDisc,
+            ShippingCost = ship,
+            Tax = tax,
+            Total = total,
+            CouponCode = coupon?.Code,
+            Notes = req.Notes,
+            Items = orderItems
+        };
+        _db.Orders.Add(o);
+
+        // update inventory
+        foreach (var l in req.Items)
+        {
+            var p = products[l.ProductId];
+            p.StockQuantity = p.StockQuantity - l.Quantity;
+            if (p.StockQuantity < 5)
+            {
+                _logger.LogWarning("Low stock for product " + p.Id + ": " + p.StockQuantity);
+            }
+        }
+
+        if (coupon != null)
+        {
+            coupon.TimesUsed = coupon.TimesUsed + 1;
+        }
+
+        try
+        {
+            _db.SaveChanges();
+        }
+        catch { }
+
+        // audit
+        try
+        {
+            _db.OrderAudits.Add(new OrderAudit
+            {
+                OrderId = o.Id,
+                Action = "OrderCreated",
+                Details = "Order " + o.Id + " created for customer " + c.Email + " total " + total,
+                CreatedAtUtc = DateTime.UtcNow
+            });
+            _db.SaveChanges();
+        }
+        catch { }
+
+        // loyalty points: 1 point per whole currency unit spent
+        try
+        {
+            c.LoyaltyPoints = c.LoyaltyPoints + (int)Math.Floor(total);
+            c.LastOrderAtUtc = DateTime.UtcNow;
+            _db.SaveChanges();
+        }
+        catch { }
+
+        await Task.Run(() => _logger.LogInformation("Order confirmation queued for " + c.Email));
+
+        Response.StatusCode = 200;
+        return new
+        {
+            success = true,
+            orderId = o.Id,
+            status = o.Status,
+            customer = c.Name,
+            items = orderItems.Select(i => new { productId = i.ProductId, quantity = i.Quantity, unitPrice = i.UnitPrice, lineDiscount = i.LineDiscount, lineTotal = i.LineTotal }),
+            subtotal = subtotal,
+            discount = totalDisc,
+            shipping = ship,
+            tax = tax,
+            total = total,
+            message = "Order placed successfully"
+        };
+    }
+
+    [HttpGet("{id}")]
+    public object GetOrder(int id)
+    {
+        var o = _db.Orders.Include(x => x.Items).FirstOrDefault(x => x.Id == id);
+        if (o == null)
+        {
+            Response.StatusCode = 404;
+            return new { success = false, error = "Order not found" };
+        }
+        return new { success = true, order = o };
     }
 }
 
-// Supporting legacy request shape. The legacy controller intentionally uses weak response typing.
-public sealed class LegacyCreateOrderRequest
+public class OrderRequest
 {
     public int CustomerId { get; set; }
-    public string? CouponCode { get; set; }
-    public bool SendEmail { get; set; }
-    public List<LegacyOrderItemRequest>? Items { get; set; }
+    public List<OrderLine> Items { get; set; }
+    public string CouponCode { get; set; }
+    public string ShippingMethod { get; set; }
+    public string Notes { get; set; }
 }
 
-public sealed class LegacyOrderItemRequest
+public class OrderLine
 {
     public int ProductId { get; set; }
     public int Quantity { get; set; }

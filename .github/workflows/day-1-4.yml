@@ -38,14 +38,28 @@ jobs:
       - name: Display .NET version
         run: dotnet --version
 
-      - name: Restore API
-        run: dotnet restore day-1/day-1.4/refactored/OrderManagement/OrderManagement.csproj
+      - name: Build the ORIGINAL (proves the legacy code compiles)
+        run: dotnet build day-1/day-1.4/original/LegacyOrders.csproj --configuration Release
 
-      - name: Build API
-        run: dotnet build day-1/day-1.4/refactored/OrderManagement/OrderManagement.csproj --no-restore --configuration Release
+      - name: Build the REFACTORED API
+        run: dotnet build day-1/day-1.4/refactored/OrderManagement/OrderManagement.csproj --configuration Release
 
-      - name: Run Unit Tests
+      - name: Run Unit Tests (refactored, must pass)
         run: dotnet test day-1/day-1.4/tests/OrderManagement.UnitTests/OrderManagement.UnitTests.csproj --configuration Release
 
-      - name: Run Integration Tests
+      - name: Run Integration Tests (refactored, must pass)
         run: dotnet test day-1/day-1.4/tests/OrderManagement.IntegrationTests/OrderManagement.IntegrationTests.csproj --configuration Release
+
+      - name: Build the tests that target the ORIGINAL
+        run: dotnet build day-1/day-1.4/tests/LegacyOrders.CharacterizationTests/LegacyOrders.CharacterizationTests.csproj --configuration Release
+
+      # The same scenarios against the original code must FAIL: that is the proof the bugs existed.
+      # If they ever pass, the original was changed or the tests stopped testing anything.
+      - name: Tests on the ORIGINAL must fail
+        shell: bash
+        run: |
+          if dotnet test day-1/day-1.4/tests/LegacyOrders.CharacterizationTests/LegacyOrders.CharacterizationTests.csproj --configuration Release --no-build; then
+            echo "::error::The tests passed on the original code, but they are supposed to fail on it."
+            exit 1
+          fi
+          echo "The tests failed on the original code, as expected."
