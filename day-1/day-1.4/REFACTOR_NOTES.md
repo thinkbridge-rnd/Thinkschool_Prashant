@@ -1,46 +1,52 @@
-# Refactoring Notes – Day 1.4
+# REFACTOR_NOTES: Day 1.4, `OrderController.CreateOrder`
 
-## Objective
+Written **before** changing a line. Line numbers refer to [original/OrderController.cs](original/OrderController.cs) (310 lines, generated from [PROMPT.md](PROMPT.md), saved unchanged).
 
-The objective of this task was to refactor a poorly designed OrderController into a maintainable, testable and scalable ASP.NET Core Web API using Controller, Service and Repository layers.
+The method `CreateOrder` runs from **L24 to L282**: one action of about 260 lines that does request validation, EF Core data access, pricing, discounts, coupon rules, shipping, tax, inventory, audit, loyalty points, a fake e-mail and the HTTP response.
 
-## Identified Code Smells
+## Ranked by damage
 
-| No. | Code Smell | Consequence | Intended Fix |
+The first four are the ones that hurt real users or real money. Each one has a test that fails on the original (see [Tests](#tests-that-prove-it)).
+
+| # | Smell (where) | Consequence | Intended fix |
 |---|---|---|---|
-| 1 | God Method | One method handles too many responsibilities. | Split responsibilities into separate layers. |
-| 2 | Violation of Single Responsibility Principle | Controller handles HTTP, business logic and database operations. | Move business logic into OrderService. |
-| 3 | Tight Coupling | Controller directly depends on database implementation. | Introduce repository interfaces and dependency injection. |
-| 4 | Empty Catch Blocks | Exceptions are silently swallowed. | Remove unnecessary catches or log and rethrow specific exceptions. |
-| 5 | Synchronous EF Core Calls | Database operations can block threads. | Use asynchronous EF Core methods. |
-| 6 | Missing Cancellation Support | Requests cannot properly cancel ongoing database work. | Pass CancellationToken through all layers. |
-| 7 | Weak Response Types | Returning object makes API contracts unclear. | Use strongly typed response DTOs. |
-| 8 | Mixed Validation and Business Logic | Validation becomes difficult to maintain and test. | Separate request validation from business rules. |
-| 9 | Off-by-One Error | Incorrect boundary handling can produce wrong results. | Correct the boundary condition and add tests. |
-| 10 | Potential Null Reference | Accessing missing objects can cause runtime exceptions. | Check null values and return appropriate results. |
-| 11 | Duplicate Logic | Repeated calculations make maintenance difficult. | Extract reusable business logic into services. |
-| 12 | Poor Exception Handling | Unexpected failures become difficult to diagnose. | Add appropriate exception handling and structured logging. |
+| 1 | **A failed save is swallowed and the API still reports success.** `try { _db.SaveChanges(); } catch { }` at **L236–240**, then `success = true` at **L267–280** | If the INSERT fails (DB down, constraint, disk full), the client gets **HTTP 200 `"Order placed successfully"` with `orderId = 0`**. The customer thinks they ordered; nothing was saved; nobody is told. The worst bug in the file. | Remove the `try`. The repository catches only `DbUpdateException`, logs it with the order context and **rethrows**; the middleware turns it into a 500 ProblemDetails. A failed save can never produce a success response. |
+| 2 | **Off-by-one in the stock check.** `if (l.Quantity >= p.StockQuantity)` at **L98** | Ordering exactly the remaining stock is rejected: 4 units in stock, order 4 → **409 "Insufficient stock. Available: 4"**. The last unit of every product can never be sold, and stock never reaches 0. | `if (quantity > product.StockQuantity)`. A unit test orders exactly the stock and asserts success and stock = 0. |
+| 3 | **Null dereference on an unknown coupon.** `coupon = _db.Coupons.FirstOrDefault(...)` at **L147**, then `coupon.IsActive` at **L148** with no null check | A typo in a coupon code (`"NOPE"`) throws `NullReferenceException` → **HTTP 500** instead of "coupon not found". A user input error crashes the request and fills the error log. `<Nullable>disable</Nullable>` in the `.csproj` hides it from the compiler. | Null check → 400 "Coupon not found". Turn `<Nullable>enable</Nullable>` on so the compiler flags any `FirstOrDefault` result used without a check. |
+| 4 | **Writes are split over three `SaveChanges` calls**: order **L238**, audit **L252**, loyalty **L261**. The audit and loyalty saves sit in empty catches (**L254**, **L263**) | Not atomic. An order can be saved with **no audit row** and **no loyalty points**, and nobody notices. After a failed order save (#1) the next two saves retry the same failed changes and fail again silently. The audit row is built with `OrderId = o.Id` (**L247**), which is `0` if #1 happened. | One unit of work: order, items, stock, coupon usage, audit and loyalty are all tracked and written by **one `SaveChangesAsync`**. Either all of it is saved or none of it. The audit links to the order by navigation, not by a copied `Id`. |
+| 5 | **Config errors swallowed.** `decimal.Parse(_config[...])` inside `try { } catch { }` at **L173–179** | A missing or mistyped shipping setting silently falls back to the hard-coded `9.99 / 19.99 / 100` (**L170–172**). `decimal.Parse` uses the server's culture: on a `de-DE` server `"9.99"` fails to parse and the defaults are used, without a log line. Prices change without anyone knowing. | A typed `PricingOptions` class bound from configuration with `[Range]` validation and `ValidateOnStart()`. Bad config stops the app at startup instead of mis-pricing orders. |
+| 6 | **Synchronous EF Core inside an `async` action.** `FirstOrDefault` at **L71, L87, L147**, `SaveChanges` at **L238, L252, L261**, inside `async Task<object>` (**L24**). Plus a fake `await Task.Run(...)` at **L265** | Every database call blocks a thread-pool thread while waiting on I/O. Under load the pool runs out of threads and requests queue up. `Task.Run` just moves logging to another thread for no reason. | `FirstOrDefaultAsync`, `ToListAsync`, `SaveChangesAsync`, all awaited. Remove `Task.Run`. |
+| 7 | **No `CancellationToken`** anywhere (**L24**) | If the client disconnects or times out, the server keeps running every query and save to the end, doing work nobody will read. | Take a `CancellationToken` in the action and pass it through the service and repository into every EF call. |
+| 8 | **Returns `object` with hand-set status codes.** `Task<object>` (**L24**), anonymous objects, and `Response.StatusCode = ...` set by hand in **16 places** in `CreateOrder` (L31 to L267) | No contract: OpenAPI cannot describe the response, and clients must read a `success` flag *and* the status code. Easy to set the wrong code (as in #1). | `ActionResult<OrderResponse>` with a typed `OrderResponse` record, `201 Created` + `Location` header on success, and `ProblemDetails` (RFC 9457) for every error. |
+| 9 | **N+1 queries for products.** `_db.Products.FirstOrDefault(...)` inside the item loop at **L85–104** | One query per order line: a 20-line order runs 20 queries. | Load all products for the order in **one** query (`WHERE Id IN (...)`). |
+| 10 | **No concurrency control on stock.** Read at **L87**, decrement at **L224** | Two orders for the last units can both read the same stock and both succeed → **overselling and negative stock**. | Make `Product.StockQuantity` a concurrency token. A `DbUpdateConcurrencyException` becomes **409 Conflict** ("stock changed, try again"). |
+| 11 | **God method.** Everything from **L24 to L282** in one action | Nothing can be tested without HTTP + a real database. A change to tax rules risks breaking stock checks. 17 `return` paths in one method. | Controller (HTTP only) → `OrderService` (business rules) → `OrderRepository` (EF Core), wired by DI. Pricing becomes a pure `OrderPricing` class with no I/O. |
+| 12 | **Magic numbers** for business rules: bulk discount `>= 10` / `0.05m` (**L115–117**), Gold `0.10m` / Silver `0.05m` (**L133–139**), tax `0.08m` (**L199**), shipping defaults (**L170–172**) | Rules are hidden in code; changing the tax rate means a code change and a deploy; the same number means different things in different places (`0.05m` twice). | Named options (`TaxRate`, `BulkDiscountRate`, ...) in `PricingOptions`, plus named tier constants. |
+| 13 | **Hand-written validation with an ad-hoc error shape** at **L29–68**: 7 `if` blocks returning `{ success, error }` | Duplicates what `[ApiController]` + DataAnnotations already do, and returns a different error format from the framework's own 400s. | DataAnnotations on the request DTO (`[Range]`, `[Required]`, `[MinLength]`, `[StringLength]`) → automatic `ValidationProblemDetails`. Cross-field rules (duplicates, shipping method) in the service. |
+| 14 | **Stringly typed and culture-sensitive comparisons.** `"Gold"` / `"Silver"` (**L133, L137**), `"standard"` / `"express"` (**L63–64**), `ToLower()` (**L63**), `ToUpper()` (**L147**) | A typo like `"gold"` compiles and silently gives no discount. `ToLower()` and `ToUpper()` depend on the server culture (the Turkish-I problem). | Constants plus `ToLowerInvariant` / `ToUpperInvariant` and `StringComparer.OrdinalIgnoreCase`. |
+| 15 | **Unstructured logging and personal data in logs.** String concatenation at **L227, L265**; customer e-mail logged at **L265** and stored in the audit text at **L249** | Logs can't be filtered by `ProductId` or `OrderId`. E-mail addresses (personal data) end up in log files and audit rows. | Message templates (`"Low stock for product {ProductId}: {Stock}"`), and log the customer **id**, not the e-mail. |
+| 16 | **GET returns the EF entity itself** (`order = o`, **L293**) | Leaks the database shape to clients, so renaming a column breaks the API. Navigation properties can cause serialization cycles. | Map to the same `OrderResponse` DTO as POST. |
 
-## Refactoring Performed
+## Where each fix lives after the refactor
 
-- Separated HTTP handling into OrdersController.
-- Moved business logic into OrderService.
-- Moved database operations into OrderRepository.
-- Introduced interfaces and dependency injection.
-- Replaced synchronous database operations with asynchronous operations.
-- Added CancellationToken support.
-- Used strongly typed request and response models.
-- Improved validation and exception handling.
-- Added unit and integration test projects.
+| Fix | File |
+|---|---|
+| HTTP only, typed results, `201 Created`, cancellation | [refactored/OrderManagement/Controllers/OrdersController.cs](refactored/OrderManagement/Controllers/OrdersController.cs) |
+| Business rules: customer, products, stock (#2), coupon (#3), one unit of work (#4) | [refactored/OrderManagement/Services/OrderService.cs](refactored/OrderManagement/Services/OrderService.cs) |
+| Pricing as a pure function: bulk, tier, coupon, shipping, tax (#11, #12) | [refactored/OrderManagement/Services/OrderPricing.cs](refactored/OrderManagement/Services/OrderPricing.cs) |
+| Async EF, one product query (#9), narrow `catch (DbUpdateException)` that logs and rethrows (#1), concurrency → 409 (#10) | [refactored/OrderManagement/Repositories/OrderRepository.cs](refactored/OrderManagement/Repositories/OrderRepository.cs) |
+| Validated config (#5, #12) | [refactored/OrderManagement/Options/PricingOptions.cs](refactored/OrderManagement/Options/PricingOptions.cs) |
+| Exceptions → ProblemDetails (400/403/404/409/500) | [refactored/OrderManagement/Middleware/ExceptionHandlingMiddleware.cs](refactored/OrderManagement/Middleware/ExceptionHandlingMiddleware.cs) |
 
-## Testing
+The business behaviour is **kept**: same validation rules, customer checks (not found → 404, inactive → 403), product checks (not found → 404, inactive → 400), stock check (fixed), 5% bulk discount at 10+ units, Gold 10% / Silver 5%, coupon checks (active, expiry, usage limit, minimum order), discount capped at the subtotal, shipping (standard free from 100, express 19.99), 8% tax, stock decrement, coupon usage count, audit row and loyalty points.
 
-The API was manually tested using Postman and PowerShell.
+## Tests that prove it
 
-Automated testing includes:
-- Unit tests for service/business logic.
-- Integration tests using WebApplicationFactory.
+Each test was written first and run against the original (**red**), then against the refactor (**green**). Output is saved in [evidence/](evidence/).
 
-## Outcome
-
-The refactored implementation provides better separation of concerns, maintainability, testability and error handling while preserving the intended order-management functionality and correcting identified defects.
+| Test | Targets | Original | Refactored |
+|---|---|---|---|
+| Unit: ordering exactly the stock succeeds and leaves stock at 0 | #2 off-by-one | **Fails**: 409 "Insufficient stock" | Passes |
+| Unit: unknown coupon is a 400-type validation error, not a crash | #3 null dereference | **Fails**: `NullReferenceException` | Passes |
+| Unit: a failed save is not reported as success | #1 swallowed save | **Fails**: returns `success = true`, `orderId = 0` | Passes: the exception propagates |
+| Integration (`WebApplicationFactory`): Gold customer orders all 4 keyboards with `SAVE10` → 201, subtotal 100, discount 20, shipping 0, tax 6.40, total 86.40, stock 0, one audit row | #2, #4, #8 and the whole pricing path | **Fails**: 409 | Passes |
