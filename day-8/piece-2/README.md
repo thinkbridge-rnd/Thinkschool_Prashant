@@ -48,10 +48,10 @@ WHERE AuthorId = 42;          -- 100 of 100,000 rows
 CREATE NONCLUSTERED INDEX IX_Quotes_AuthorId ON dbo.Quotes (AuthorId);
 
 -- AFTER: same key, plus the two columns the query was looking up
+DROP INDEX IF EXISTS IX_Quotes_AuthorId ON dbo.Quotes;
 CREATE NONCLUSTERED INDEX IX_Quotes_AuthorId
     ON dbo.Quotes (AuthorId)
-    INCLUDE (CreatedAt, Likes)
-    WITH (DROP_EXISTING = ON);
+    INCLUDE (CreatedAt, Likes);
 ```
 
 **Why these columns.** The query needs `AuthorId`, `Id`, `CreatedAt` and `Likes`:
@@ -65,7 +65,7 @@ CREATE NONCLUSTERED INDEX IX_Quotes_AuthorId
 
 **Why INCLUDE and not key columns.** We only *search* on `AuthorId`. `CreatedAt` and `Likes` only need to be *returned*. INCLUDE columns are stored only at the leaf level, so the upper levels of the B-tree stay small and the index is still sorted and sought by `AuthorId` alone.
 
-**Why `DROP_EXISTING = ON`.** It rebuilds the existing index with the new definition in one step. Creating a *second* index on `AuthorId` would leave two overlapping indexes that both have to be maintained on every write.
+**Why drop and re-create (not a new name).** We replace the key-only index with the covering one. `DROP INDEX IF EXISTS` works whether or not the index is there; `WITH (DROP_EXISTING = ON)` would fail with Msg 7999 if it was missing. Creating a *second* index on `AuthorId` would leave two overlapping indexes that both have to be maintained on every write.
 
 ## Results
 
@@ -91,8 +91,7 @@ Cost: about 2 pages for the seek + 100 lookups × 3 pages (the clustered index i
 ```sql
 CREATE NONCLUSTERED INDEX IX_Quotes_AuthorId
     ON dbo.Quotes (AuthorId)
-    INCLUDE (CreatedAt, Likes)
-    WITH (DROP_EXISTING = ON);
+    INCLUDE (CreatedAt, Likes);
 ```
 
 | | Key columns | Included columns | Pages |

@@ -12,10 +12,13 @@
 USE IndexesDay8;
 GO
 
+-- Drop the key-only version (if it is there), then create the covering version.
+-- (DROP_EXISTING = ON would fail with Msg 7999 if the index did not exist yet.)
+DROP INDEX IF EXISTS IX_Quotes_AuthorId ON dbo.Quotes;
+GO
 CREATE NONCLUSTERED INDEX IX_Quotes_AuthorId
 ON dbo.Quotes (AuthorId)
-INCLUDE (CreatedAt, Likes)
-WITH (DROP_EXISTING = ON);
+INCLUDE (CreatedAt, Likes);
 GO
 
 -- Check: key = AuthorId, included = CreatedAt, Likes
