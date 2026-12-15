@@ -24,11 +24,9 @@ END
 GO
 
 -- Make sure we start from the key-only index (no INCLUDE), so the before numbers are the same every run.
-IF EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'dbo.Quotes') AND name = N'IX_Quotes_AuthorId')
-    CREATE NONCLUSTERED INDEX IX_Quotes_AuthorId ON dbo.Quotes (AuthorId)
-        WITH (DROP_EXISTING = ON);
-ELSE
-    CREATE NONCLUSTERED INDEX IX_Quotes_AuthorId ON dbo.Quotes (AuthorId);
+DROP INDEX IF EXISTS IX_Quotes_AuthorId ON dbo.Quotes;
+GO
+CREATE NONCLUSTERED INDEX IX_Quotes_AuthorId ON dbo.Quotes (AuthorId);
 GO
 
 -- Warm-up, not measured: the first run after an index rebuild reads extra pages (cold-cache prefetch).

@@ -115,9 +115,9 @@ Rows Executes StmtText StmtId NodeId Parent PhysicalOp LogicalOp Argument Define
 100 100        |--Clustered Index Seek(OBJECT:([IndexesDay8].[dbo].[Quotes].[PK_Quotes]), SEEK:([IndexesDay8].[dbo].[Quotes].[Id]=[IndexesDay8].[dbo].[Quotes].[Id]) LOOKUP ORDERED FORWARD) 1 6 2 Clustered Index Seek Clustered Index Seek OBJECT:([IndexesDay8].[dbo].[Quotes].[PK_Quotes]), SEEK:([IndexesDay8].[dbo].[Quotes].[Id]=[IndexesDay8].[dbo].[Quotes].[Id]) LOOKUP ORDERED FORWARD [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] 1.0 0.003125 0.0001581 17 0.32127735 [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] NULL PLAN_ROW 0 100.0
 
  SQL Server Execution Times:
-   CPU time = 0 ms,  elapsed time = 6 ms.
+   CPU time = 0 ms,  elapsed time = 1 ms.
 SQL Server parse and compile time: 
-   CPU time = 0 ms, elapsed time = 2 ms.
+   CPU time = 0 ms, elapsed time = 0 ms.
 
  SQL Server Execution Times:
    CPU time = 0 ms,  elapsed time = 0 ms.
