@@ -1,0 +1,21 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "sqlproj: Build Azure_database",
+			"type": "process",
+			"command": "dotnet",
+			"args": [
+				"build",
+				"d:/thinkSchool/Azure_database/Azure_database.sqlproj"
+			],
+			"problemMatcher": "$sqlproj-problem-matcher",
+			"isBackground": true,
+			"group": {
+				"kind": "build",
+				"isDefault": true
+			},
+			"detail": "Builds the Azure_database SQL project"
+		}
+	]
+}

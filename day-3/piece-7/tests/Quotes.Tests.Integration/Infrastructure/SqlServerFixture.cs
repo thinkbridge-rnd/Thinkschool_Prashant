@@ -3,11 +3,6 @@ using Testcontainers.MsSql;
 
 namespace Quotes.Tests.Integration.Infrastructure;
 
-/// <summary>
-/// One real SQL Server 2022 container for the whole test run: started before the first test,
-/// removed after the last one (xUnit collection fixture). Needs Docker. The first run pulls
-/// the image; later runs reuse the local copy.
-/// </summary>
 public sealed class SqlServerFixture : IAsyncLifetime
 {
     public const string Image = "mcr.microsoft.com/mssql/server:2022-latest";

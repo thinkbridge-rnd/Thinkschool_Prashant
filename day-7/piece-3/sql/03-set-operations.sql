@@ -149,3 +149,6 @@ SELECT (SELECT COUNT(*)
                        dbo.Categories AS c
                        ON c.Id = t.CategoryId
                 WHERE  c.Name = N'science') AS ua) AS UnionAllCount;
+
+
+                

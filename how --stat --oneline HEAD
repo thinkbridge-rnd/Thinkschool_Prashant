@@ -1,0 +1,5 @@
+[33m32f3850[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mday-4/piece-6-app-insights[m[33m)[m feat: Azure Application Insights via OpenTelemetry, connection string from Key Vault (Day 4 Piece 6)
+[33m9a280bf[m[33m ([m[1;31mcompany/day-4/piece-5-otel[m[33m, [m[1;32mday-4/piece-5-otel[m[33m)[m docs: Jaeger trace screenshot for Day 4 Piece 5
+[33mb891211[m feat: OpenTelemetry tracing with custom spans and log correlation (Day 4 Piece 5)
+[33maab1313[m[33m ([m[1;31mcompany/main[m[33m, [m[1;31mcompany/HEAD[m[33m, [m[1;32mday-4/piece-4-serilog[m[33m)[m feat: add Serilog structured logging with TraceId correlation
+[33m74bb886[m feat: Serilog with correlation IDs (Day 4 Piece 4)
