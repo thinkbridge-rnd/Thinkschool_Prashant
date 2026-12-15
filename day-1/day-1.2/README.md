@@ -89,7 +89,7 @@ console.log("ran anyway:", t);
 > node bad.ts
 ran anyway: text
 ```
- To get type errors you still add TypeScript and run `npx tsc --noEmit` yourself (or in CI). Only *erasable* syntax works: `enum`, `namespace` and parameter properties need extra transforms and fail without the `--experimental-transform-types` flag.
+To get type errors you still add TypeScript and run `npx tsc --noEmit` yourself (or in CI). Only *erasable* syntax works: `enum`, `namespace` and parameter properties need extra transforms and fail without the `--experimental-transform-types` flag.
 
 ### Side by side
 
