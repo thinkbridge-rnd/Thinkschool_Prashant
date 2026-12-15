@@ -3,9 +3,9 @@
     save each as a .sqlplan file (double-click to open graphically in SSMS), and print the logical reads.
 
     Runs the whole before -> after sequence:
-      1. sql\01-setup-before.sql        IX_Quotes_AuthorId key-only
+      1. sql\99-cleanup.sql                IX_Quotes_AuthorId key-only
       2. capture plans\before.sqlplan
-      3. sql\03-add-covering-index.sql  IX_Quotes_AuthorId (AuthorId) INCLUDE (CreatedAt, Likes)
+      3. sql\02-create-covering-index.sql IX_Quotes_AuthorId (AuthorId) INCLUDE (CreatedAt, Likes)
       4. capture plans\after.sqlplan
 
     Usage (from day-8\piece-2):
@@ -75,9 +75,9 @@ function Get-ActualPlan([string]$label) {
     return $reads
 }
 
-Invoke-SqlFile "sql\01-setup-before.sql"
+Invoke-SqlFile "sql\99-cleanup.sql"
 $before = Get-ActualPlan "before"
-Invoke-SqlFile "sql\03-add-covering-index.sql"
+Invoke-SqlFile "sql\02-create-covering-index.sql"
 $after  = Get-ActualPlan "after"
 
 Write-Host ""

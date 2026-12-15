@@ -1,0 +1,6 @@
+Changed database context to 'IndexesDay8'.
+IndexName KeyColumns IncludedColumns
+--------- ---------- ---------------
+IX_Quotes_AuthorId AuthorId CreatedAt, Likes
+
+(1 rows affected)

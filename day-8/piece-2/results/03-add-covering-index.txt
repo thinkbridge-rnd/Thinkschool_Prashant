@@ -1,5 +1,0 @@
-Changed database context to 'IndexesDay8'.
-===== AFTER: definition of IX_Quotes_AuthorId =====
-IndexName KeyColumns IncludedColumns Pages
---------- ---------- --------------- -----
-IX_Quotes_AuthorId AuthorId CreatedAt, Likes 299

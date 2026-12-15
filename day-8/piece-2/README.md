@@ -24,13 +24,14 @@ This piece reuses the `IndexesDay8` database from Piece 1: `dbo.Quotes`, 100,000
 
 | File | What it does |
 |---|---|
-| [sql/01-setup-before.sql](sql/01-setup-before.sql) | Puts `IX_Quotes_AuthorId` in the **before** state: key `AuthorId`, no INCLUDE. Safe to rerun; also the reset |
-| [sql/02-query-plan.sql](sql/02-query-plan.sql) | Shows the current index definition, then runs the query with `STATISTICS IO` + the actual plan. Run it **before and after** |
-| [sql/03-add-covering-index.sql](sql/03-add-covering-index.sql) | Rebuilds `IX_Quotes_AuthorId` as `(AuthorId) INCLUDE (CreatedAt, Likes)` |
-| [sql/04-limits-of-covering.sql](sql/04-limits-of-covering.sql) | Covered query vs the same query plus `IsDeleted` (not covered) |
-| [scripts/capture-plans.ps1](scripts/capture-plans.ps1) | Does the whole before → after run and saves the actual plans as `plans/before.sqlplan` and `plans/after.sqlplan` (open them in SSMS) |
+| [sql/01-before-covering.sql](sql/01-before-covering.sql) | **BEFORE.** Sets `IX_Quotes_AuthorId` to key-only, then runs the query with `STATISTICS IO/TIME` + actual plan → Key Lookup, 317 reads |
+| [sql/02-create-covering-index.sql](sql/02-create-covering-index.sql) | **CREATE.** Rebuilds `IX_Quotes_AuthorId` as `(AuthorId) INCLUDE (CreatedAt, Likes)` |
+| [sql/03-after-covering.sql](sql/03-after-covering.sql) | **AFTER.** Same query → Index Seek only, 2 reads. Optional second query adds `IsDeleted` → the lookup comes back |
+| [sql/04-index-size.sql](sql/04-index-size.sql) | **INDEX SIZE** (optional). Pages and MB per index: the storage price of covering |
+| [sql/99-cleanup.sql](sql/99-cleanup.sql) | **CLEANUP.** Restores the original key-only `IX_Quotes_AuthorId` |
+| [scripts/capture-plans.ps1](scripts/capture-plans.ps1) | Does the whole before → after run and saves the actual plans as `plans/before.sqlplan` and `plans/after.sqlplan` |
 | [plans/](plans/) | `before.sqlplan` and `after.sqlplan`: the actual plans, ready to open in SSMS |
-| [results/](results/) | Saved output of every step |
+| [results/](results/) | Saved output of every script |
 
 ## The query under test
 
@@ -118,7 +119,7 @@ One operator. No Nested Loops, no Key Lookup: the index returns `Id`, `CreatedAt
 | After | Index Seek (covering) | **2** |
 | **Delta** | | **−315 (158.5× fewer, −99.4%)** |
 
-### The limit of covering (step 4)
+### The limit of covering (second query in 03)
 
 | Query (after the INCLUDE) | Plan | Logical reads |
 |---|---|---|
@@ -134,21 +135,19 @@ Run from `d:\thinkSchool\day-8\piece-2`.
 ### Option A: SSMS (graphical plans)
 
 1. Connect to `localhost\SQLEXPRESS`.
-2. **Before state.** Open `sql\01-setup-before.sql` and press **F5** with nothing selected.
-   Check: the result shows `IX_Quotes_AuthorId | AuthorId | (none)`.
-3. **Before plan.** Open `sql\02-query-plan.sql`, press **Ctrl+M** (Include Actual Execution Plan), then **F5**.
-   - **Execution plan** tab: you see **Index Seek** (IX_Quotes_AuthorId) → **Nested Loops** ← **Key Lookup (Clustered)** (PK_Quotes).
-   - Hover the **Key Lookup**: *Number of Executions* = **100**, *Actual Number of Rows* = 100. *Output List* = `CreatedAt, Likes` — that is what it fetched.
-   - **Messages** tab: `Table 'Quotes'. ... logical reads 317`. Note it down.
-   - Right-click the plan → **Save Execution Plan As...** → `before.sqlplan` (or screenshot it) for your submission.
-4. **Add the covering index.** Open `sql\03-add-covering-index.sql`, press **F5**.
-   Check: `IX_Quotes_AuthorId | AuthorId | CreatedAt, Likes`.
-5. **After plan.** Run `sql\02-query-plan.sql` again with **Ctrl+M** on.
-   - **Execution plan** tab: only **Index Seek** (IX_Quotes_AuthorId). **No Key Lookup, no Nested Loops.**
-   - Hover the Index Seek: *Output List* now includes `CreatedAt, Likes` — the index returned them itself.
-   - **Messages** tab: note the new logical reads. Compare with step 3.
-6. **The limit.** Run `sql\04-limits-of-covering.sql` with **Ctrl+M**. The first query has no lookup; the second (adds `IsDeleted`) has the Key Lookup again.
-7. **Reset** (optional): run `sql\01-setup-before.sql` again to go back to the before state.
+2. *(Optional)* Run `sql\04-index-size.sql`. Note `IX_Quotes_AuthorId` ≈ **176 pages**.
+3. **BEFORE.** Open `sql\01-before-covering.sql`, press **Ctrl+M** (Include Actual Execution Plan), then **F5** with nothing selected.
+   - **Execution plan** tab: **Index Seek** (IX_Quotes_AuthorId) → **Nested Loops** ← **Key Lookup (Clustered)** (PK_Quotes).
+   - Hover the **Key Lookup**: *Number of Executions* = **100**, *Output List* = `CreatedAt, Likes`.
+   - **Messages** tab: `Table 'Quotes'. Scan count 1, logical reads 317`.
+   - Right-click the plan → **Save Execution Plan As...** → `before.sqlplan` (or screenshot) for your submission.
+4. **CREATE.** Run `sql\02-create-covering-index.sql`. Check the result: `IX_Quotes_AuthorId | AuthorId | CreatedAt, Likes`.
+5. **AFTER.** Open `sql\03-after-covering.sql`, **Ctrl+M**, **F5**.
+   - **First** plan (Query 1): only **Index Seek**. **No Key Lookup, no Nested Loops.** Hover it: *Output List* has `CreatedAt, Likes`.
+   - **Messages**: first `logical reads 2`. Delta = 317 − 2 = **−315**.
+   - **Second** plan (adds `IsDeleted`): the Key Lookup is back, `logical reads 317`.
+6. *(Optional)* Run `sql\04-index-size.sql` again: `IX_Quotes_AuthorId` ≈ **299 pages**.
+7. **CLEANUP.** Run `sql\99-cleanup.sql` to restore the key-only index.
 
 ### Option B: one command (PowerShell)
 
@@ -157,24 +156,24 @@ cd d:\thinkSchool\day-8\piece-2
 powershell -ExecutionPolicy Bypass -File scripts\capture-plans.ps1
 ```
 
-It runs steps 2 → 5, prints the plan operators and logical reads for before and after, and saves `plans\before.sqlplan` and `plans\after.sqlplan`. Double-click a `.sqlplan` to open it graphically in SSMS.
+It resets the index, captures the before plan, creates the covering index, captures the after plan, prints operators and logical reads, and saves `plans\before.sqlplan` and `plans\after.sqlplan`. Run `sql\99-cleanup.sql` afterwards.
 
 ### Option C: sqlcmd (text plans)
 
 ```powershell
-sqlcmd -S "localhost\SQLEXPRESS" -E -W -i sql\01-setup-before.sql
-sqlcmd -S "localhost\SQLEXPRESS" -E -W -i sql\02-query-plan.sql        # BEFORE
-sqlcmd -S "localhost\SQLEXPRESS" -E -W -i sql\03-add-covering-index.sql
-sqlcmd -S "localhost\SQLEXPRESS" -E -W -i sql\02-query-plan.sql        # AFTER
-sqlcmd -S "localhost\SQLEXPRESS" -E -W -i sql\04-limits-of-covering.sql
+sqlcmd -S "localhost\SQLEXPRESS" -E -W -i sql\01-before-covering.sql
+sqlcmd -S "localhost\SQLEXPRESS" -E -W -i sql\02-create-covering-index.sql
+sqlcmd -S "localhost\SQLEXPRESS" -E -W -i sql\03-after-covering.sql
+sqlcmd -S "localhost\SQLEXPRESS" -E -W -i sql\04-index-size.sql
+sqlcmd -S "localhost\SQLEXPRESS" -E -W -i sql\99-cleanup.sql
 ```
 
 In the text plan, the Key Lookup is the line `Clustered Index Seek(... [PK_Quotes] ... LOOKUP ...)` with **Executes = 100**.
 
 ## Things to know
 
-- **Warm-up run.** `02` and `04` run the query once *before* measuring. The first run right after an index is rebuilt reads extra pages (prefetch into a cold cache), so its logical reads jump around (565–583 were seen here instead of 317). The second run is stable.
-- **"Timeout expired" or Msg 701 "insufficient system memory"** on `01` / `03`: building an index needs a memory grant, and SQL Server could not get one because Windows was out of free RAM. Close some apps (browser tabs) and run the script again. The query scripts are not affected.
-- **Covering is all or nothing.** One missing column brings back the lookup for every row (step 6).
+- **Warm-up run.** `01` and `03` run the query once *before* measuring. The first run right after an index is rebuilt reads extra pages (prefetch into a cold cache), so its logical reads jump around (565–583 were seen here instead of 317). The second run is stable.
+- **"Timeout expired" or Msg 701 "insufficient system memory"** on `01` / `02` / `99`: building an index needs a memory grant, and SQL Server could not get one because Windows was out of free RAM. Close some apps (browser tabs) and run the script again. The query scripts are not affected.
+- **Covering is all or nothing.** One missing column brings back the lookup for every row (second query in `03`).
 - **The write cost.** The index grew from 176 to 299 pages, and every `UPDATE` of `CreatedAt` or `Likes` now also has to update this index. INCLUDE only what the query really needs.
 - **Not a replacement for a good key.** If the query also had `ORDER BY CreatedAt`, putting `CreatedAt` in the **key** — `(AuthorId, CreatedAt)` — would remove the sort too. INCLUDE columns are not sorted.

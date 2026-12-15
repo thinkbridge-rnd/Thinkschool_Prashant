@@ -1,0 +1,8 @@
+Changed database context to 'IndexesDay8'.
+IndexName IndexType PagesUsed SizeMB
+--------- --------- --------- ------
+IX_Quotes_AuthorId NONCLUSTERED 299 2.335937
+IX_Quotes_CreatedAt NONCLUSTERED 299 2.335937
+PK_Quotes CLUSTERED 3860 30.156250
+
+(3 rows affected)
