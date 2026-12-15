@@ -1,0 +1,68 @@
+  1 of 2 projects are up-to-date for restore.
+Test run for D:\thinkSchool-day-1-4\day-1\day-1.4\tests\LegacyOrders.CharacterizationTests\bin\Debug\net10.0\LegacyOrders.CharacterizationTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.01] xUnit.net VSTest Adapter v3.1.5+1b188a7b0a (64-bit .NET 10.0.15)
+[xUnit.net 00:00:03.14]   Discovering: LegacyOrders.CharacterizationTests
+[xUnit.net 00:00:03.66]   Discovered:  LegacyOrders.CharacterizationTests
+[xUnit.net 00:00:03.78]   Starting:    LegacyOrders.CharacterizationTests
+info: Microsoft.Hosting.Lifetime[0]
+      Application started. Press Ctrl+C to shut down.
+info: Microsoft.Hosting.Lifetime[0]
+      Hosting environment: Development
+info: Microsoft.Hosting.Lifetime[0]
+      Content root path: D:\thinkSchool-day-1-4\day-1\day-1.4\original
+info: LegacyOrders.Controllers.OrderController[0]
+      CreateOrder called
+[xUnit.net 00:00:11.81]     LegacyOrders.CharacterizationTests.LegacyOrdersApiTests.PostOrder_GoldCustomerBuysAllKeyboardsWithCoupon_Returns201WithCorrectTotals [FAIL]
+[xUnit.net 00:00:11.81]       Expected 201, got 409: {"success":false,"error":"Insufficient stock for Mechanical Keyboard. Available: 4"}
+[xUnit.net 00:00:11.82]       Stack Trace:
+info: Microsoft.Hosting.Lifetime[0]
+      Application is shutting down...
+[xUnit.net 00:00:11.82]         D:\thinkSchool-day-1-4\day-1\day-1.4\tests\LegacyOrders.CharacterizationTests\LegacyOrderControllerTests.cs(142,0): at LegacyOrders.CharacterizationTests.LegacyOrdersApiTests.PostOrder_GoldCustomerBuysAllKeyboardsWithCoupon_Returns201WithCorrectTotals()
+[xUnit.net 00:00:11.82]         --- End of stack trace from previous location ---
+[xUnit.net 00:00:12.21]     LegacyOrders.CharacterizationTests.LegacyOrderControllerTests.FailedSave_IsNotReportedAsSuccess [FAIL]
+[xUnit.net 00:00:12.21]       The database save failed but the API reported success (HTTP 200): {"success":true,"orderId":0,"status":"Pending","customer":"Ben Carter","items":[{"productId":2,"quantity":1,"unitPrice":40.0,"lineDiscount":0,"lineTotal":40.0}],"subtotal":40.0,"discount":0,"shipping":9.99,"tax":3.20,"total":53.19,"message":"Order placed successfully"}
+[xUnit.net 00:00:12.21]       Stack Trace:
+[xUnit.net 00:00:12.21]         D:\thinkSchool-day-1-4\day-1\day-1.4\tests\LegacyOrders.CharacterizationTests\LegacyOrderControllerTests.cs(117,0): at LegacyOrders.CharacterizationTests.LegacyOrderControllerTests.FailedSave_IsNotReportedAsSuccess()
+[xUnit.net 00:00:12.21]         --- End of stack trace from previous location ---
+  Failed LegacyOrders.CharacterizationTests.LegacyOrdersApiTests.PostOrder_GoldCustomerBuysAllKeyboardsWithCoupon_Returns201WithCorrectTotals [7 s]
+  Error Message:
+   Expected 201, got 409: {"success":false,"error":"Insufficient stock for Mechanical Keyboard. Available: 4"}
+  Stack Trace:
+     at LegacyOrders.CharacterizationTests.LegacyOrdersApiTests.PostOrder_GoldCustomerBuysAllKeyboardsWithCoupon_Returns201WithCorrectTotals() in D:\thinkSchool-day-1-4\day-1\day-1.4\tests\LegacyOrders.CharacterizationTests\LegacyOrderControllerTests.cs:line 142
+--- End of stack trace from previous location ---
+  Failed LegacyOrders.CharacterizationTests.LegacyOrderControllerTests.FailedSave_IsNotReportedAsSuccess [8 s]
+  Error Message:
+   The database save failed but the API reported success (HTTP 200): {"success":true,"orderId":0,"status":"Pending","customer":"Ben Carter","items":[{"productId":2,"quantity":1,"unitPrice":40.0,"lineDiscount":0,"lineTotal":40.0}],"subtotal":40.0,"discount":0,"shipping":9.99,"tax":3.20,"total":53.19,"message":"Order placed successfully"}
+  Stack Trace:
+     at LegacyOrders.CharacterizationTests.LegacyOrderControllerTests.FailedSave_IsNotReportedAsSuccess() in D:\thinkSchool-day-1-4\day-1\day-1.4\tests\LegacyOrders.CharacterizationTests\LegacyOrderControllerTests.cs:line 117
+--- End of stack trace from previous location ---
+[xUnit.net 00:00:12.41]     LegacyOrders.CharacterizationTests.LegacyOrderControllerTests.UnknownCoupon_IsRejectedAsBadRequest_NotACrash [FAIL]
+[xUnit.net 00:00:12.41]       System.NullReferenceException : Object reference not set to an instance of an object.
+[xUnit.net 00:00:12.41]       Stack Trace:
+[xUnit.net 00:00:12.41]         D:\thinkSchool-day-1-4\day-1\day-1.4\original\OrderController.cs(148,0): at LegacyOrders.Controllers.OrderController.CreateOrder(OrderRequest req)
+[xUnit.net 00:00:12.41]         D:\thinkSchool-day-1-4\day-1\day-1.4\tests\LegacyOrders.CharacterizationTests\LegacyOrderControllerTests.cs(86,0): at LegacyOrders.CharacterizationTests.LegacyOrderControllerTests.UnknownCoupon_IsRejectedAsBadRequest_NotACrash()
+[xUnit.net 00:00:12.41]         --- End of stack trace from previous location ---
+[xUnit.net 00:00:12.80]     LegacyOrders.CharacterizationTests.LegacyOrderControllerTests.OrderingExactlyTheRemainingStock_Succeeds_AndLeavesStockAtZero [FAIL]
+[xUnit.net 00:00:12.80]       Expected success, got HTTP 409: {"success":false,"error":"Insufficient stock for Mechanical Keyboard. Available: 4"}
+[xUnit.net 00:00:12.80]       Stack Trace:
+[xUnit.net 00:00:12.80]         D:\thinkSchool-day-1-4\day-1\day-1.4\tests\LegacyOrders.CharacterizationTests\LegacyOrderControllerTests.cs(75,0): at LegacyOrders.CharacterizationTests.LegacyOrderControllerTests.OrderingExactlyTheRemainingStock_Succeeds_AndLeavesStockAtZero()
+[xUnit.net 00:00:12.80]         --- End of stack trace from previous location ---
+[xUnit.net 00:00:12.82]   Finished:    LegacyOrders.CharacterizationTests
+  Failed LegacyOrders.CharacterizationTests.LegacyOrderControllerTests.UnknownCoupon_IsRejectedAsBadRequest_NotACrash [177 ms]
+  Error Message:
+   System.NullReferenceException : Object reference not set to an instance of an object.
+  Stack Trace:
+     at LegacyOrders.Controllers.OrderController.CreateOrder(OrderRequest req) in D:\thinkSchool-day-1-4\day-1\day-1.4\original\OrderController.cs:line 148
+   at LegacyOrders.CharacterizationTests.LegacyOrderControllerTests.UnknownCoupon_IsRejectedAsBadRequest_NotACrash() in D:\thinkSchool-day-1-4\day-1\day-1.4\tests\LegacyOrders.CharacterizationTests\LegacyOrderControllerTests.cs:line 86
+--- End of stack trace from previous location ---
+  Failed LegacyOrders.CharacterizationTests.LegacyOrderControllerTests.OrderingExactlyTheRemainingStock_Succeeds_AndLeavesStockAtZero [390 ms]
+  Error Message:
+   Expected success, got HTTP 409: {"success":false,"error":"Insufficient stock for Mechanical Keyboard. Available: 4"}
+  Stack Trace:
+     at LegacyOrders.CharacterizationTests.LegacyOrderControllerTests.OrderingExactlyTheRemainingStock_Succeeds_AndLeavesStockAtZero() in D:\thinkSchool-day-1-4\day-1\day-1.4\tests\LegacyOrders.CharacterizationTests\LegacyOrderControllerTests.cs:line 75
+--- End of stack trace from previous location ---
+Test Run Failed.
+Total tests: 4
+     Failed: 4
+ Total time: 20.2709 Seconds
