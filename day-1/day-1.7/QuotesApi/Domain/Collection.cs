@@ -1,15 +1,35 @@
-
 using QuotesApi.Domain.ValueObjects;
 
 namespace QuotesApi.Domain;
 
+/// <summary>
+/// Aggregate root: a named, curated set of quotes owned by a user.
+/// Every change goes through this class, and every invariant is checked here:
+///  - Name is required and 3-80 characters (after trimming)
+///  - at most 50 items
+///  - no duplicate QuoteIds
+/// A broken rule throws <see cref="CollectionRuleViolationException"/>.
+/// </summary>
 public sealed class Collection
 {
+    public const int NameMinLength = 3;
+    public const int NameMaxLength = 80;
+    public const int MaxItems = 50;
+
     private readonly List<CollectionItem> _items = [];
 
     // Required by Entity Framework Core
     private Collection()
     {
+    }
+
+    public Collection(string name, int ownerId)
+    {
+        if (ownerId <= 0)
+            throw new CollectionRuleViolationException("ownerId", "OwnerId must be greater than zero.");
+
+        Name = ValidateName(name);
+        OwnerId = ownerId;
     }
 
     public int Id { get; private set; }
@@ -20,63 +40,40 @@ public sealed class Collection
 
     public IReadOnlyCollection<CollectionItem> Items => _items.AsReadOnly();
 
-    public Collection(string name, int ownerId)
-    {
-        ValidateName(name);
-
-        if (ownerId <= 0)
-            throw new ArgumentException("OwnerId must be greater than zero.");
-
-        Name = name.Trim();
-        OwnerId = ownerId;
-    }
-
     public void AddItem(int quoteId)
     {
         if (quoteId <= 0)
-            throw new ArgumentException("QuoteId must be greater than zero.");
-
-        if (_items.Count >= 50)
-            throw new InvalidOperationException(
-                "A collection cannot contain more than 50 quotes.");
+            throw new CollectionRuleViolationException("quoteId", "QuoteId must be greater than zero.");
 
         if (_items.Any(item => item.QuoteId == quoteId))
-            throw new InvalidOperationException(
-                "This quote already exists in the collection.");
+            throw new CollectionRuleViolationException("quoteId", $"Quote {quoteId} is already in this collection.");
 
-        _items.Add(new CollectionItem(
-            quoteId,
-            DateTimeOffset.UtcNow
-        ));
+        if (_items.Count >= MaxItems)
+            throw new CollectionRuleViolationException("items", $"A collection cannot contain more than {MaxItems} quotes.");
+
+        _items.Add(new CollectionItem(quoteId, DateTimeOffset.UtcNow));
     }
 
     public void RemoveItem(int quoteId)
     {
-        var item = _items.FirstOrDefault(
-            item => item.QuoteId == quoteId);
-
-        if (item is null)
-            throw new InvalidOperationException(
-                "Quote does not exist in this collection.");
+        var item = _items.FirstOrDefault(item => item.QuoteId == quoteId)
+            ?? throw new CollectionItemNotFoundException(quoteId);
 
         _items.Remove(item);
     }
 
-    public void Rename(string name)
-    {
-        ValidateName(name);
-        Name = name.Trim();
-    }
+    public void Rename(string name) => Name = ValidateName(name);
 
-    private static void ValidateName(string name)
+    private static string ValidateName(string? name)
     {
         if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Collection name is required.");
+            throw new CollectionRuleViolationException("name", "Collection name is required.");
 
-        var trimmedName = name.Trim();
+        var trimmed = name.Trim();
+        if (trimmed.Length is < NameMinLength or > NameMaxLength)
+            throw new CollectionRuleViolationException("name",
+                $"Collection name must be between {NameMinLength} and {NameMaxLength} characters.");
 
-        if (trimmedName.Length < 3 || trimmedName.Length > 80)
-            throw new ArgumentException(
-                "Collection name must be between 3 and 80 characters.");
+        return trimmed;
     }
 }

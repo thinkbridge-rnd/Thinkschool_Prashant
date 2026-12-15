@@ -1,0 +1,55 @@
+﻿Day 1.7 - Collection aggregate: real curl output. Windows PowerShell 5.1, curl.exe, fresh database, API on http://localhost:5235, 2026-12-15 23:11 (17:41 UTC).
+
+### 1. Create quote 1 -> 201
+PS D:\thinkSchool> '{"author":"Marcus Aurelius","text":"The impediment to action advances action."}' | curl.exe -s -w "  [HTTP %{http_code}]`n" -X POST http://localhost:5235/api/quotes -H "Content-Type: application/json" --data-binary '@-'
+{"id":1,"author":"Marcus Aurelius","text":"The impediment to action advances action."}  [HTTP 201]
+
+### 2. Create quote 2 -> 201
+PS D:\thinkSchool> '{"author":"Seneca","text":"Luck is what happens when preparation meets opportunity."}' | curl.exe -s -w "  [HTTP %{http_code}]`n" -X POST http://localhost:5235/api/quotes -H "Content-Type: application/json" --data-binary '@-'
+{"id":2,"author":"Seneca","text":"Luck is what happens when preparation meets opportunity."}  [HTTP 201]
+
+### 3. Create a collection -> 201
+PS D:\thinkSchool> '{"name":"Stoic favourites","ownerId":7}' | curl.exe -s -w "  [HTTP %{http_code}]`n" -X POST http://localhost:5235/api/collections -H "Content-Type: application/json" --data-binary '@-'
+{"id":1,"name":"Stoic favourites","ownerId":7,"items":[]}  [HTTP 201]
+
+### 4. Add quote 1 to collection 1 -> 200
+PS D:\thinkSchool> '{"quoteId":1}' | curl.exe -s -w "  [HTTP %{http_code}]`n" -X POST http://localhost:5235/api/collections/1/items -H "Content-Type: application/json" --data-binary '@-'
+{"id":1,"name":"Stoic favourites","ownerId":7,"items":[{"quoteId":1,"addedAt":"2026-12-15T17:41:17.9286915+00:00"}]}  [HTTP 200]
+
+### 5. Add quote 1 AGAIN -> 400 ProblemDetails (invariant: no duplicate QuoteIds)
+PS D:\thinkSchool> '{"quoteId":1}' | curl.exe -s -i -X POST http://localhost:5235/api/collections/1/items -H "Content-Type: application/json" --data-binary '@-'
+HTTP/1.1 400 Bad Request
+Content-Type: application/problem+json
+Date: Tue, 15 Dec 2026 17:41:27 GMT
+Server: Kestrel
+Transfer-Encoding: chunked
+
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Collection rule violated","status":400,"detail":"Quote 1 is already in this collection.","instance":"/api/collections/1/items","errors":{"quoteId":["Quote 1 is already in this collection."]},"traceId":"00-9a15082cd08e0ffa2b1de57ab416587d-7adebab859482504-02"}
+
+### 6. Name too short -> 400 ProblemDetails (invariant: name 3-80 chars)
+PS D:\thinkSchool> '{"name":"ab","ownerId":7}' | curl.exe -s -w "  [HTTP %{http_code}]`n" -X POST http://localhost:5235/api/collections -H "Content-Type: application/json" --data-binary '@-'
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Collection rule violated","status":400,"detail":"Collection name must be between 3 and 80 characters.","instance":"/api/collections","errors":{"name":["Collection name must be between 3 and 80 characters."]},"traceId":"00-db34c2875289378f9a4e7272c01beca0-d5229fd70f6fa697-02"}  [HTTP 400]
+
+### 7. Quote that does not exist -> 404 ProblemDetails
+PS D:\thinkSchool> '{"quoteId":999}' | curl.exe -s -w "  [HTTP %{http_code}]`n" -X POST http://localhost:5235/api/collections/1/items -H "Content-Type: application/json" --data-binary '@-'
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.5","title":"Quote not found","status":404,"detail":"Quote 999 does not exist.","traceId":"00-26b889297b44e44d7bfc9cb6eeb98f33-dc54f7baaa9736e7-02"}  [HTTP 404]
+
+### 8. Collection that does not exist -> 404 ProblemDetails
+PS D:\thinkSchool> '{"quoteId":2}' | curl.exe -s -w "  [HTTP %{http_code}]`n" -X POST http://localhost:5235/api/collections/42/items -H "Content-Type: application/json" --data-binary '@-'
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.5","title":"Collection not found","status":404,"detail":"Collection 42 does not exist.","traceId":"00-691ab5097345d965589b5877f1581358-ae8aa77a419e933d-02"}  [HTTP 404]
+
+### 9. Remove a quote that is not in the collection -> 404 ProblemDetails
+PS D:\thinkSchool> curl.exe -s -w "  [HTTP %{http_code}]`n" -X DELETE http://localhost:5235/api/collections/1/items/2
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.5","title":"Quote not in collection","status":404,"detail":"Quote 2 is not in this collection.","instance":"/api/collections/1/items/2","traceId":"00-d8b032340dcc97d0792753615569d528-d2cc8290273c2e51-02"}  [HTTP 404]
+
+### 10. Remove quote 1 -> 204
+PS D:\thinkSchool> curl.exe -s -w "  [HTTP %{http_code}]`n" -X DELETE http://localhost:5235/api/collections/1/items/1
+  [HTTP 204]
+
+### 11. Read the collection -> 200, empty again
+PS D:\thinkSchool> curl.exe -s -w "  [HTTP %{http_code}]`n" http://localhost:5235/api/collections/1
+{"id":1,"name":"Stoic favourites","ownerId":7,"items":[]}  [HTTP 200]
+
+### 12. Malformed JSON -> 400 ProblemDetails (not 500)
+PS D:\thinkSchool> '{"author":"Marcus' | curl.exe -s -w "  [HTTP %{http_code}]`n" -X POST http://localhost:5235/api/quotes -H "Content-Type: application/json" --data-binary '@-'
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Invalid request body","status":400,"detail":"The request body is not valid JSON for this endpoint.","instance":"/api/quotes","traceId":"00-6fb140ff9e4b53a29614fd50a56e2146-5d7f88b572063c0e-02"}  [HTTP 400]

@@ -33,9 +33,12 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddInfrastructure(builder.Configuration);
 
+// Every error response is ProblemDetails (RFC 9457), including malformed request bodies.
+builder.Services.AddProblemDetails();
+
 var app = builder.Build();
 
-app.UseMiddleware<ExceptionMiddleware>();
+app.UseMiddleware<ExceptionMiddleware>();   // aggregate rule violation -> 400 ProblemDetails
 
 app.MapQuoteEndpoints();
 app.MapCollectionEndpoints();
