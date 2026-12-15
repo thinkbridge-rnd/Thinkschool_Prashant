@@ -46,6 +46,20 @@ public sealed class ExceptionMiddleware
                 Type = "https://tools.ietf.org/html/rfc9110#section-15.5.5",
             });
         }
+        catch (BadHttpRequestException exception)
+        {
+            // Malformed request body (invalid JSON, wrong types): the client's fault, so 400 - not 500.
+            _logger.LogWarning("Bad request for {Method} {Path}: {Message}",
+                context.Request.Method, context.Request.Path, exception.Message);
+
+            await WriteProblemAsync(context, new ProblemDetails
+            {
+                Status = exception.StatusCode,
+                Title = "Invalid request body",
+                Detail = "The request body is not valid JSON for this endpoint.",
+                Type = "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+            });
+        }
         catch (OperationCanceledException)
             when (context.RequestAborted.IsCancellationRequested)
         {

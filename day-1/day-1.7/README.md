@@ -38,7 +38,7 @@ The endpoints do **not** check these rules and do **not** catch exceptions. They
 ## The exercise: add the same quote twice → 400 ProblemDetails
 
 ```
-> curl.exe -s -i -X POST http://localhost:5235/api/collections/1/items -H "Content-Type: application/json" -d '{\"quoteId\":1}'
+> '{"quoteId":1}' | curl.exe -s -i -X POST http://localhost:5235/api/collections/1/items -H "Content-Type: application/json" --data-binary '@-'
 HTTP/1.1 400 Bad Request
 Content-Type: application/problem+json
 
@@ -60,27 +60,27 @@ dotnet run --project QuotesApi --urls http://localhost:5235
 
 The database is `QuotesApi\quotes.db`. To start from an empty database (quote and collection ids start at 1), stop the API and run `Remove-Item QuotesApi\quotes.db*` first. This deletes your local test data.
 
-**Terminal 2**: send the requests (Windows PowerShell 5.1; in PowerShell 7 replace `\"` with `"`):
+**Terminal 2**: send the requests. The JSON is piped into `curl.exe` (`--data-binary '@-'`), so it needs no escaping and works in Windows PowerShell 5.1 and PowerShell 7.
 
 ```powershell
-# a quote to put in the collection
-curl.exe -s -w "  [HTTP %{http_code}]`n" -X POST http://localhost:5235/api/quotes -H "Content-Type: application/json" -d '{\"author\":\"Marcus Aurelius\",\"text\":\"The impediment to action advances action.\"}'
+# 1. a quote to put in the collection -> 201
+'{"author":"Marcus Aurelius","text":"The impediment to action advances action."}' | curl.exe -s -w "  [HTTP %{http_code}]`n" -X POST http://localhost:5235/api/quotes -H "Content-Type: application/json" --data-binary '@-'
 
-# create a collection -> 201
-curl.exe -s -w "  [HTTP %{http_code}]`n" -X POST http://localhost:5235/api/collections -H "Content-Type: application/json" -d '{\"name\":\"Stoic favourites\",\"ownerId\":7}'
+# 2. create a collection -> 201
+'{"name":"Stoic favourites","ownerId":7}' | curl.exe -s -w "  [HTTP %{http_code}]`n" -X POST http://localhost:5235/api/collections -H "Content-Type: application/json" --data-binary '@-'
 
-# add quote 1 -> 200
-curl.exe -s -w "  [HTTP %{http_code}]`n" -X POST http://localhost:5235/api/collections/1/items -H "Content-Type: application/json" -d '{\"quoteId\":1}'
+# 3. add quote 1 -> 200
+'{"quoteId":1}' | curl.exe -s -w "  [HTTP %{http_code}]`n" -X POST http://localhost:5235/api/collections/1/items -H "Content-Type: application/json" --data-binary '@-'
 
-# add quote 1 AGAIN -> 400 ProblemDetails (with headers)
-curl.exe -s -i -X POST http://localhost:5235/api/collections/1/items -H "Content-Type: application/json" -d '{\"quoteId\":1}'
+# 4. add quote 1 AGAIN -> 400 ProblemDetails (shows the headers too)
+'{"quoteId":1}' | curl.exe -s -i -X POST http://localhost:5235/api/collections/1/items -H "Content-Type: application/json" --data-binary '@-'
 
-# name too short -> 400 ProblemDetails
-curl.exe -s -w "  [HTTP %{http_code}]`n" -X POST http://localhost:5235/api/collections -H "Content-Type: application/json" -d '{\"name\":\"ab\",\"ownerId\":7}'
+# 5. name too short -> 400 ProblemDetails
+'{"name":"ab","ownerId":7}' | curl.exe -s -w "  [HTTP %{http_code}]`n" -X POST http://localhost:5235/api/collections -H "Content-Type: application/json" --data-binary '@-'
 
-# remove quote 1 -> 204, then read the collection -> 200
+# 6. remove quote 1 -> 204, then read the collection -> 200
 curl.exe -s -w "  [HTTP %{http_code}]`n" -X DELETE http://localhost:5235/api/collections/1/items/1
 curl.exe -s -w "  [HTTP %{http_code}]`n" http://localhost:5235/api/collections/1
 ```
 
-If your database already had data, use the ids the responses give you instead of `1`.
+If your database already had data, use the ids the responses give you instead of `1`. A malformed JSON body returns **400 ProblemDetails** too (not 500).
