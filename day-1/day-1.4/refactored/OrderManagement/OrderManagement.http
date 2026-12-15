@@ -1,6 +1,41 @@
-@OrderManagement_HostAddress = http://localhost:5107
+@host = http://localhost:5107
 
-GET {{OrderManagement_HostAddress}}/weatherforecast/
+### 1. Normal order (Gold customer, 2 USB-C hubs) -> 201
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{ "customerId": 1, "items": [ { "productId": 2, "quantity": 2 } ] }
+
+### 2. Exactly the remaining stock (4 of 4 keyboards) + coupon -> 201, total 86.40 (original: 409)
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{ "customerId": 1, "items": [ { "productId": 1, "quantity": 4 } ], "couponCode": "SAVE10" }
+
+### 3. Unknown coupon -> 400 "Coupon NOPE was not found." (original: 500 NullReferenceException)
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{ "customerId": 2, "items": [ { "productId": 2, "quantity": 1 } ], "couponCode": "NOPE" }
+
+### 4. Unknown customer -> 404
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{ "customerId": 999, "items": [ { "productId": 2, "quantity": 1 } ] }
+
+### 5. Inactive customer -> 403
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{ "customerId": 3, "items": [ { "productId": 2, "quantity": 1 } ] }
+
+### 6. Invalid request (quantity 0) -> 400 ValidationProblemDetails
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{ "customerId": 1, "items": [ { "productId": 2, "quantity": 0 } ] }
+
+### 7. Read an order back
+GET {{host}}/api/orders/1
 Accept: application/json
-
-###

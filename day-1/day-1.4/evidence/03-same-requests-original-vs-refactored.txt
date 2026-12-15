@@ -1,0 +1,24 @@
+﻿===== ORIGINAL  (http://localhost:5199) =====
+1 normal order (Gold, 2 hubs)  ->  [HTTP 200]
+    {"success":true,"orderId":1,"status":"Pending","customer":"Asha Rao","items":[{"productId":2,"quantity":2,"unitPrice":40.0,"lineDiscount":0,"lineTotal":80.0}],"subtotal":80.0,"discount":8.00,"shipping":9.99,"tax":5.76,"t...
+2 exactly the stock (4 of 4) + SAVE10  ->  [HTTP 409]
+    {"success":false,"error":"Insufficient stock for Mechanical Keyboard. Available: 4"}
+3 unknown coupon NOPE  ->  [HTTP 500]
+    
+4 unknown customer 999  ->  [HTTP 404]
+    {"success":false,"error":"Customer not found"}
+5 inactive customer 3  ->  [HTTP 403]
+    {"success":false,"error":"Customer account is inactive"}
+
+===== REFACTORED  (http://localhost:5107) =====
+1 normal order (Gold, 2 hubs)  ->  [HTTP 201]
+    {"id":1,"customerId":1,"status":"Pending","shippingMethod":"standard","couponCode":null,"subtotal":80.0,"discount":8.00,"shippingCost":9.99,"tax":5.76,"total":87.75,"createdAtUtc":"2026-12-15T13:21:17.7011839Z","items":[...
+2 exactly the stock (4 of 4) + SAVE10  ->  [HTTP 201]
+    {"id":2,"customerId":1,"status":"Pending","shippingMethod":"standard","couponCode":"SAVE10","subtotal":100.0,"discount":20.00,"shippingCost":0,"tax":6.40,"total":86.40,"createdAtUtc":"2026-12-15T13:21:18.072446Z","items"...
+3 unknown coupon NOPE  ->  [HTTP 400]
+    {"title":"Invalid order","status":400,"detail":"Coupon NOPE was not found.","instance":"/api/orders"}
+4 unknown customer 999  ->  [HTTP 404]
+    {"title":"Not found","status":404,"detail":"Customer 999 was not found.","instance":"/api/orders"}
+5 inactive customer 3  ->  [HTTP 403]
+    {"title":"Customer inactive","status":403,"detail":"Customer account is inactive.","instance":"/api/orders"}
+
