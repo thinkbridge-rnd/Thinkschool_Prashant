@@ -1,0 +1,15 @@
+Changed database context to 'IndexesDay8'.
+===== Index definition right now =====
+IndexName KeyColumns IncludedColumns
+--------- ---------- ---------------
+IX_Quotes_AuthorId AuthorId (none)
+===== THE QUERY: author 42 -> Id, CreatedAt, Likes =====
+Table 'Quotes'. Scan count 1, logical reads 317, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Rows Executes StmtText StmtId NodeId Parent PhysicalOp LogicalOp Argument DefinedValues EstimateRows EstimateIO EstimateCPU AvgRowSize TotalSubtreeCost OutputList Warnings Type Parallel EstimateExecutions
+---- -------- -------- ------ ------ ------ ---------- --------- -------- ------------- ------------ ---------- ----------- ---------- ---------------- ---------- -------- ---- -------- ------------------
+100 1 SELECT @Id = Id, @CreatedAt = CreatedAt, @Likes = Likes
+FROM dbo.Quotes
+WHERE AuthorId = 42 1 1 0 NULL NULL NULL NULL 100.0 NULL NULL NULL 0.32508734 NULL NULL SELECT 0 NULL
+100 1   |--Nested Loops(Inner Join, OUTER REFERENCES:([IndexesDay8].[dbo].[Quotes].[Id], [Expr1002]) WITH UNORDERED PREFETCH) 1 2 1 Nested Loops Inner Join OUTER REFERENCES:([IndexesDay8].[dbo].[Quotes].[Id], [Expr1002]) WITH UNORDERED PREFETCH NULL 100.0 0.0 4.1800001E-4 21 0.32508734 [IndexesDay8].[dbo].[Quotes].[Id], [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] NULL PLAN_ROW 0 1.0
+100 1        |--Index Seek(OBJECT:([IndexesDay8].[dbo].[Quotes].[IX_Quotes_AuthorId]), SEEK:([IndexesDay8].[dbo].[Quotes].[AuthorId]=(42)) ORDERED FORWARD) 1 4 2 Index Seek Index Seek OBJECT:([IndexesDay8].[dbo].[Quotes].[IX_Quotes_AuthorId]), SEEK:([IndexesDay8].[dbo].[Quotes].[AuthorId]=(42)) ORDERED FORWARD [IndexesDay8].[dbo].[Quotes].[Id] 100.0 0.003125 0.000267 11 0.003392 [IndexesDay8].[dbo].[Quotes].[Id] NULL PLAN_ROW 0 1.0
+100 100        |--Clustered Index Seek(OBJECT:([IndexesDay8].[dbo].[Quotes].[PK_Quotes]), SEEK:([IndexesDay8].[dbo].[Quotes].[Id]=[IndexesDay8].[dbo].[Quotes].[Id]) LOOKUP ORDERED FORWARD) 1 6 2 Clustered Index Seek Clustered Index Seek OBJECT:([IndexesDay8].[dbo].[Quotes].[PK_Quotes]), SEEK:([IndexesDay8].[dbo].[Quotes].[Id]=[IndexesDay8].[dbo].[Quotes].[Id]) LOOKUP ORDERED FORWARD [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] 1.0 0.003125 0.0001581 17 0.32127735 [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] NULL PLAN_ROW 0 100.0

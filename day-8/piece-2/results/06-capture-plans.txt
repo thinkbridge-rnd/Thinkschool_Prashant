@@ -1,0 +1,25 @@
+===== BEFORE: definition of IX_Quotes_AuthorId =====
+IndexName KeyColumns IncludedColumns Pages
+IX_Quotes_AuthorId AuthorId (none) 176
+
+===== BEFORE =====
+rows returned : 100
+logical reads : 317
+plan operators:
+   Nested Loops                                    rows=100  executions=1
+   Index Seek               [IX_Quotes_AuthorId]   rows=100  executions=1
+   Key Lookup (Clustered)   [PK_Quotes]            rows=100  executions=100
+saved         : D:\thinkSchool\day-8\piece-2\plans\before.sqlplan
+===== AFTER: definition of IX_Quotes_AuthorId =====
+IndexName KeyColumns IncludedColumns Pages
+IX_Quotes_AuthorId AuthorId CreatedAt, Likes 299
+
+===== AFTER =====
+rows returned : 100
+logical reads : 2
+plan operators:
+   Index Seek               [IX_Quotes_AuthorId]   rows=100  executions=1
+saved         : D:\thinkSchool\day-8\piece-2\plans\after.sqlplan
+
+===== LOGICAL READS: 317 -> 2  (delta -315, 159x fewer) =====
+

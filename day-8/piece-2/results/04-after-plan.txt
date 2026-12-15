@@ -1,0 +1,13 @@
+Changed database context to 'IndexesDay8'.
+===== Index definition right now =====
+IndexName KeyColumns IncludedColumns
+--------- ---------- ---------------
+IX_Quotes_AuthorId AuthorId CreatedAt, Likes
+===== THE QUERY: author 42 -> Id, CreatedAt, Likes =====
+Table 'Quotes'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Rows Executes StmtText StmtId NodeId Parent PhysicalOp LogicalOp Argument DefinedValues EstimateRows EstimateIO EstimateCPU AvgRowSize TotalSubtreeCost OutputList Warnings Type Parallel EstimateExecutions
+---- -------- -------- ------ ------ ------ ---------- --------- -------- ------------- ------------ ---------- ----------- ---------- ---------------- ---------- -------- ---- -------- ------------------
+100 1 SELECT @Id = Id, @CreatedAt = CreatedAt, @Likes = Likes
+FROM dbo.Quotes
+WHERE AuthorId = 42 1 1 0 NULL NULL NULL NULL 100.0 NULL NULL NULL 0.003392 NULL NULL SELECT 0 NULL
+100 1   |--Index Seek(OBJECT:([IndexesDay8].[dbo].[Quotes].[IX_Quotes_AuthorId]), SEEK:([IndexesDay8].[dbo].[Quotes].[AuthorId]=(42)) ORDERED FORWARD) 1 2 1 Index Seek Index Seek OBJECT:([IndexesDay8].[dbo].[Quotes].[IX_Quotes_AuthorId]), SEEK:([IndexesDay8].[dbo].[Quotes].[AuthorId]=(42)) ORDERED FORWARD [IndexesDay8].[dbo].[Quotes].[Id], [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] 100.0 0.003125 0.000267 21 0.003392 [IndexesDay8].[dbo].[Quotes].[Id], [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] NULL PLAN_ROW 0 1.0
