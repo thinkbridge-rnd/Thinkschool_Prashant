@@ -14,6 +14,18 @@
 
         sqlcmd -S "localhost\SQLEXPRESS" -d IndexesDay8 -E -W -i sql\05-write-cost.sql
 */
+
+USE IndexesDay8;
+GO
+
+-- Guard: these numbers only mean something on the full 100,000-row table.
+-- If 01-generate-data.sql was not run (or only part of it), stop here instead of measuring an empty table.
+IF OBJECT_ID(N'dbo.Quotes') IS NULL OR (SELECT COUNT(*) FROM dbo.Quotes) <> 100000
+BEGIN
+    RAISERROR('dbo.Quotes must contain exactly 100,000 rows. Run the WHOLE of sql\01-generate-data.sql first, then the steps in order.', 16, 1);
+    SET NOEXEC ON;   -- compile but do not execute the rest of this script
+END
+GO
 SET NOCOUNT ON;
 
 DROP TABLE IF EXISTS #Before;
@@ -91,4 +103,7 @@ FROM sys.indexes AS i
 JOIN sys.dm_db_partition_stats AS ps ON ps.object_id = i.object_id AND ps.index_id = i.index_id
 WHERE i.object_id = OBJECT_ID(N'dbo.Quotes')
 ORDER BY i.index_id;
+GO
+
+SET NOEXEC OFF;  -- always switch execution back on for this session
 GO

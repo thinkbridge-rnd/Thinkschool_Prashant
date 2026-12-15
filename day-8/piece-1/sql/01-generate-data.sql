@@ -9,6 +9,10 @@
 
         sqlcmd -S "localhost\SQLEXPRESS" -d IndexesDay8 -E -i sql\01-generate-data.sql
 */
+
+USE IndexesDay8;
+GO
+
 SET NOCOUNT ON;
 
 DROP TABLE IF EXISTS dbo.Quotes;
@@ -50,6 +54,9 @@ SELECT n,
        CASE WHEN n % 20 = 0 THEN 1 ELSE 0 END,
        CONCAT(N'Quote #', n, N': ', REPLICATE(N'The obstacle is the way. ', 5))
 FROM Numbers;
+
+IF @@ROWCOUNT <> 100000
+    RAISERROR('Expected 100,000 rows to be inserted into dbo.Quotes.', 16, 1);
 
 SELECT COUNT(*)                 AS TotalRows,
        COUNT(DISTINCT AuthorId) AS Authors,

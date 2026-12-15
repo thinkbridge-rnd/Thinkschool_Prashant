@@ -12,6 +12,20 @@
 
         sqlcmd -S "localhost\SQLEXPRESS" -d IndexesDay8 -E -W -i sql\03-clustered-index.sql
 */
+
+USE IndexesDay8;
+GO
+
+-- Guard: these numbers only mean something on the full 100,000-row table.
+-- If 01-generate-data.sql was not run (or only part of it), stop here instead of measuring an empty table.
+IF OBJECT_ID(N'dbo.Quotes') IS NULL OR (SELECT COUNT(*) FROM dbo.Quotes) <> 100000
+BEGIN
+    RAISERROR('dbo.Quotes must contain exactly 100,000 rows. Run the WHOLE of sql\01-generate-data.sql first, then the steps in order.', 16, 1);
+    SET NOEXEC ON;   -- compile but do not execute the rest of this script
+END
+GO
+
+
 SET NOCOUNT ON;
 
 -- PRIMARY KEY CLUSTERED = a unique constraint enforced by a clustered index.
@@ -57,4 +71,7 @@ WHERE Id BETWEEN 50001 AND 51000;
 
 SET STATISTICS PROFILE OFF;
 SET STATISTICS IO OFF;
+GO
+
+SET NOEXEC OFF;  -- always switch execution back on for this session
 GO

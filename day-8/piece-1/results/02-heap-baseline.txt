@@ -1,15 +1,40 @@
+Changed database context to 'IndexesDay8'.
 ===== Q1: point lookup by Id (heap) =====
 Id AuthorId CreatedAt Likes
 -- -------- --------- -----
 54321 1000 2026-02-03 06:03:00 1051
-Table 'Quotes'. Scan count 1, logical reads 3847, physical reads 0, page server reads 0, read-ahead reads 3760, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
+Table 'Quotes'. Scan count 1, logical reads 3847, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
 Rows Executes StmtText StmtId NodeId Parent PhysicalOp LogicalOp Argument DefinedValues EstimateRows EstimateIO EstimateCPU AvgRowSize TotalSubtreeCost OutputList Warnings Type Parallel EstimateExecutions
 ---- -------- -------- ------ ------ ------ ---------- --------- -------- ------------- ------------ ---------- ----------- ---------- ---------------- ---------- -------- ---- -------- ------------------
-1 1 SELECT [Id],[AuthorId],[CreatedAt],[Likes] FROM [dbo].[Quotes] WHERE [Id]=@1 1 1 0 NULL NULL NULL NULL 1.3935499 NULL NULL NULL 2.9621708 NULL NULL SELECT 0 NULL
-1 1   |--Table Scan(OBJECT:([IndexesDay8].[dbo].[Quotes]), WHERE:([IndexesDay8].[dbo].[Quotes].[Id]=[@1])) 1 2 1 Table Scan Table Scan OBJECT:([IndexesDay8].[dbo].[Quotes]), WHERE:([IndexesDay8].[dbo].[Quotes].[Id]=[@1]) [IndexesDay8].[dbo].[Quotes].[Id], [IndexesDay8].[dbo].[Quotes].[AuthorId], [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] 1.3935499 2.8520925 0.1100785 25 2.9621708 [IndexesDay8].[dbo].[Quotes].[Id], [IndexesDay8].[dbo].[Quotes].[AuthorId], [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] NULL PLAN_ROW 0 1.0
+1 1 SELECT [Id],[AuthorId],[CreatedAt],[Likes] FROM [dbo].[Quotes] WHERE [Id]=@1 1 1 0 NULL NULL NULL NULL 1.0019985 NULL NULL NULL 2.9621708 NULL NULL SELECT 0 NULL
+1 1   |--Table Scan(OBJECT:([IndexesDay8].[dbo].[Quotes]), WHERE:([IndexesDay8].[dbo].[Quotes].[Id]=[@1])) 1 2 1 Table Scan Table Scan OBJECT:([IndexesDay8].[dbo].[Quotes]), WHERE:([IndexesDay8].[dbo].[Quotes].[Id]=[@1]) [IndexesDay8].[dbo].[Quotes].[Id], [IndexesDay8].[dbo].[Quotes].[AuthorId], [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] 1.0019985 2.8520925 0.1100785 25 2.9621708 [IndexesDay8].[dbo].[Quotes].[Id], [IndexesDay8].[dbo].[Quotes].[AuthorId], [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] NULL PLAN_ROW 0 1.0
 ===== Q2: one author's quotes (heap) =====
 Id CreatedAt Likes
 -- --------- -----
+839 2026-11-09 10:37:00 4909
+1839 2026-10-14 17:57:00 909
+2839 2026-09-19 01:17:00 1909
+3839 2026-08-24 08:37:00 2909
+4839 2026-07-29 15:57:00 3909
+5839 2026-07-03 23:17:00 4909
+6839 2026-06-08 06:37:00 909
+7839 2026-05-13 13:57:00 1909
+8839 2026-04-17 21:17:00 2909
+9839 2026-03-23 04:37:00 3909
+10839 2026-02-25 11:57:00 4909
+11839 2026-01-30 19:17:00 909
+12839 2026-01-05 02:37:00 1909
+13839 2025-12-10 09:57:00 2909
+14839 2026-11-14 17:17:00 3909
+15839 2026-10-20 00:37:00 4909
+16839 2026-09-24 07:57:00 909
+17839 2026-08-29 15:17:00 1909
+18839 2026-08-03 22:37:00 2909
+19839 2026-07-09 05:57:00 3909
+20839 2026-06-13 13:17:00 4909
+21839 2026-05-18 20:37:00 909
+22839 2026-04-23 03:57:00 1909
+23839 2026-03-28 11:17:00 2909
 24839 2026-03-02 18:37:00 3909
 25839 2026-02-05 01:57:00 4909
 26839 2026-01-10 09:17:00 909
@@ -86,35 +111,11 @@ Id CreatedAt Likes
 97839 2026-01-11 01:57:00 1909
 98839 2025-12-16 09:17:00 2909
 99839 2026-11-20 16:37:00 3909
-839 2026-11-09 10:37:00 4909
-1839 2026-10-14 17:57:00 909
-2839 2026-09-19 01:17:00 1909
-3839 2026-08-24 08:37:00 2909
-4839 2026-07-29 15:57:00 3909
-5839 2026-07-03 23:17:00 4909
-6839 2026-06-08 06:37:00 909
-7839 2026-05-13 13:57:00 1909
-8839 2026-04-17 21:17:00 2909
-9839 2026-03-23 04:37:00 3909
-10839 2026-02-25 11:57:00 4909
-11839 2026-01-30 19:17:00 909
-12839 2026-01-05 02:37:00 1909
-13839 2025-12-10 09:57:00 2909
-14839 2026-11-14 17:17:00 3909
-15839 2026-10-20 00:37:00 4909
-16839 2026-09-24 07:57:00 909
-17839 2026-08-29 15:17:00 1909
-18839 2026-08-03 22:37:00 2909
-19839 2026-07-09 05:57:00 3909
-20839 2026-06-13 13:17:00 4909
-21839 2026-05-18 20:37:00 909
-22839 2026-04-23 03:57:00 1909
-23839 2026-03-28 11:17:00 2909
 Table 'Quotes'. Scan count 1, logical reads 3847, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
 Rows Executes StmtText StmtId NodeId Parent PhysicalOp LogicalOp Argument DefinedValues EstimateRows EstimateIO EstimateCPU AvgRowSize TotalSubtreeCost OutputList Warnings Type Parallel EstimateExecutions
 ---- -------- -------- ------ ------ ------ ---------- --------- -------- ------------- ------------ ---------- ----------- ---------- ---------------- ---------- -------- ---- -------- ------------------
-100 1 SELECT [Id],[CreatedAt],[Likes] FROM [dbo].[Quotes] WHERE [AuthorId]=@1 2 1 0 NULL NULL NULL NULL 83.949348 NULL NULL NULL 2.9621708 NULL NULL SELECT 0 NULL
-100 1   |--Table Scan(OBJECT:([IndexesDay8].[dbo].[Quotes]), WHERE:([IndexesDay8].[dbo].[Quotes].[AuthorId]=CONVERT_IMPLICIT(int,[@1],0))) 2 2 1 Table Scan Table Scan OBJECT:([IndexesDay8].[dbo].[Quotes]), WHERE:([IndexesDay8].[dbo].[Quotes].[AuthorId]=CONVERT_IMPLICIT(int,[@1],0)) [IndexesDay8].[dbo].[Quotes].[Id], [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] 83.949348 2.8520925 0.1100785 25 2.9621708 [IndexesDay8].[dbo].[Quotes].[Id], [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] NULL PLAN_ROW 0 1.0
+100 1 SELECT [Id],[CreatedAt],[Likes] FROM [dbo].[Quotes] WHERE [AuthorId]=@1 2 1 0 NULL NULL NULL NULL 94.984123 NULL NULL NULL 2.9621708 NULL NULL SELECT 0 NULL
+100 1   |--Table Scan(OBJECT:([IndexesDay8].[dbo].[Quotes]), WHERE:([IndexesDay8].[dbo].[Quotes].[AuthorId]=CONVERT_IMPLICIT(int,[@1],0))) 2 2 1 Table Scan Table Scan OBJECT:([IndexesDay8].[dbo].[Quotes]), WHERE:([IndexesDay8].[dbo].[Quotes].[AuthorId]=CONVERT_IMPLICIT(int,[@1],0)) [IndexesDay8].[dbo].[Quotes].[Id], [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] 94.984123 2.8520925 0.1100785 25 2.9621708 [IndexesDay8].[dbo].[Quotes].[Id], [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] NULL PLAN_ROW 0 1.0
 ===== Q3: one week, sorted by CreatedAt (heap) =====
 Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
 Table 'Quotes'. Scan count 1, logical reads 3847, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0.
@@ -123,6 +124,6 @@ Rows Executes StmtText StmtId NodeId Parent PhysicalOp LogicalOp Argument Define
 2179 1 SELECT @CreatedAt = CreatedAt, @AuthorId = AuthorId, @Likes = Likes
 FROM dbo.Quotes
 WHERE CreatedAt >= CAST('2026-11-24' AS DATETIME2(0)) AND CreatedAt < CAST('2026-12-01' AS DATETIME2(0))  -- typed literals: no implicit conversion in the plan
-ORDER BY CreatedAt 3 1 0 NULL NULL NULL NULL 1997.9146 NULL NULL NULL 3.0257051 NULL NULL SELECT 0 NULL
-2179 1   |--Sort(ORDER BY:([IndexesDay8].[dbo].[Quotes].[CreatedAt] ASC)) 3 2 1 Sort Sort ORDER BY:([IndexesDay8].[dbo].[Quotes].[CreatedAt] ASC) NULL 1997.9146 1.1261261E-2 3.4272902E-2 21 3.0257051 [IndexesDay8].[dbo].[Quotes].[AuthorId], [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] NULL PLAN_ROW 0 1.0
-2179 1        |--Table Scan(OBJECT:([IndexesDay8].[dbo].[Quotes]), WHERE:([IndexesDay8].[dbo].[Quotes].[CreatedAt]>='2026-11-24 00:00:00' AND [IndexesDay8].[dbo].[Quotes].[CreatedAt]<'2026-12-01 00:00:00')) 3 3 2 Table Scan Table Scan OBJECT:([IndexesDay8].[dbo].[Quotes]), WHERE:([IndexesDay8].[dbo].[Quotes].[CreatedAt]>='2026-11-24 00:00:00' AND [IndexesDay8].[dbo].[Quotes].[CreatedAt]<'2026-12-01 00:00:00') [IndexesDay8].[dbo].[Quotes].[AuthorId], [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] 1997.9146 2.8520925 0.1100785 21 2.9621708 [IndexesDay8].[dbo].[Quotes].[AuthorId], [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] NULL PLAN_ROW 0 1.0
+ORDER BY CreatedAt 3 1 0 NULL NULL NULL NULL 2163.6062 NULL NULL NULL 3.0289271 NULL NULL SELECT 0 NULL
+2179 1   |--Sort(ORDER BY:([IndexesDay8].[dbo].[Quotes].[CreatedAt] ASC)) 3 2 1 Sort Sort ORDER BY:([IndexesDay8].[dbo].[Quotes].[CreatedAt] ASC) NULL 2163.6062 1.1261261E-2 3.7494894E-2 21 3.0289271 [IndexesDay8].[dbo].[Quotes].[AuthorId], [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] NULL PLAN_ROW 0 1.0
+2179 1        |--Table Scan(OBJECT:([IndexesDay8].[dbo].[Quotes]), WHERE:([IndexesDay8].[dbo].[Quotes].[CreatedAt]>='2026-11-24 00:00:00' AND [IndexesDay8].[dbo].[Quotes].[CreatedAt]<'2026-12-01 00:00:00')) 3 3 2 Table Scan Table Scan OBJECT:([IndexesDay8].[dbo].[Quotes]), WHERE:([IndexesDay8].[dbo].[Quotes].[CreatedAt]>='2026-11-24 00:00:00' AND [IndexesDay8].[dbo].[Quotes].[CreatedAt]<'2026-12-01 00:00:00') [IndexesDay8].[dbo].[Quotes].[AuthorId], [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] 2163.6062 2.8520925 0.1100785 21 2.9621708 [IndexesDay8].[dbo].[Quotes].[AuthorId], [IndexesDay8].[dbo].[Quotes].[CreatedAt], [IndexesDay8].[dbo].[Quotes].[Likes] NULL PLAN_ROW 0 1.0

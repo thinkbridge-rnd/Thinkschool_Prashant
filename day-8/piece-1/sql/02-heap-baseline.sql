@@ -15,6 +15,20 @@
 
         sqlcmd -S "localhost\SQLEXPRESS" -d IndexesDay8 -E -W -i sql\02-heap-baseline.sql
 */
+
+USE IndexesDay8;
+GO
+
+-- Guard: these numbers only mean something on the full 100,000-row table.
+-- If 01-generate-data.sql was not run (or only part of it), stop here instead of measuring an empty table.
+IF OBJECT_ID(N'dbo.Quotes') IS NULL OR (SELECT COUNT(*) FROM dbo.Quotes) <> 100000
+BEGIN
+    RAISERROR('dbo.Quotes must contain exactly 100,000 rows. Run the WHOLE of sql\01-generate-data.sql first, then the steps in order.', 16, 1);
+    SET NOEXEC ON;   -- compile but do not execute the rest of this script
+END
+GO
+
+
 SET NOCOUNT ON;
 DECLARE @Id INT, @AuthorId INT, @CreatedAt DATETIME2(0), @Likes INT;  -- sinks for big result sets
 SET STATISTICS IO ON;
@@ -39,4 +53,7 @@ ORDER BY CreatedAt;
 
 SET STATISTICS PROFILE OFF;
 SET STATISTICS IO OFF;
+GO
+
+SET NOEXEC OFF;  -- always switch execution back on for this session
 GO

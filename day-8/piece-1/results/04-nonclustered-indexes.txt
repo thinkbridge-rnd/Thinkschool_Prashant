@@ -1,3 +1,4 @@
+Changed database context to 'IndexesDay8'.
 index_id name type_desc Pages Rows
 -------- ---- --------- ----- ----
 1 PK_Quotes CLUSTERED 3856 100000
