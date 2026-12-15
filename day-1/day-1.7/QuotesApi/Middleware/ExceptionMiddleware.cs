@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using QuotesApi.Domain;
 
 namespace QuotesApi.Middleware;
 
@@ -19,6 +21,30 @@ public sealed class ExceptionMiddleware
         try
         {
             await _next(context);
+        }
+        catch (CollectionRuleViolationException exception)
+        {
+            // An aggregate invariant was broken (duplicate quote, name length, max items, ...): 400.
+            _logger.LogWarning("Collection rule violated on {Field}: {Message}", exception.Field, exception.Message);
+
+            await WriteProblemAsync(context, new HttpValidationProblemDetails(
+                new Dictionary<string, string[]> { [exception.Field] = [exception.Message] })
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Collection rule violated",
+                Detail = exception.Message,
+                Type = "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+            });
+        }
+        catch (CollectionItemNotFoundException exception)
+        {
+            await WriteProblemAsync(context, new ProblemDetails
+            {
+                Status = StatusCodes.Status404NotFound,
+                Title = "Quote not in collection",
+                Detail = exception.Message,
+                Type = "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+            });
         }
         catch (OperationCanceledException)
             when (context.RequestAborted.IsCancellationRequested)
@@ -51,5 +77,20 @@ public sealed class ExceptionMiddleware
             await context.Response.WriteAsJsonAsync(
                 problem, cancellationToken: context.RequestAborted);
         }
+    }
+
+    private static async Task WriteProblemAsync<TProblem>(HttpContext context, TProblem problem)
+        where TProblem : ProblemDetails
+    {
+        if (context.Response.HasStarted)
+            throw new InvalidOperationException("The response has already started; cannot write ProblemDetails.");
+
+        problem.Instance = context.Request.Path;
+        problem.Extensions["traceId"] = System.Diagnostics.Activity.Current?.Id ?? context.TraceIdentifier;
+
+        context.Response.Clear();
+        context.Response.StatusCode = problem.Status ?? StatusCodes.Status400BadRequest;
+        await context.Response.WriteAsJsonAsync(
+            problem, options: null, contentType: "application/problem+json", cancellationToken: context.RequestAborted);
     }
 }
