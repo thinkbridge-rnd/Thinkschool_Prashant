@@ -69,7 +69,7 @@ curl.exe -s -w "  [HTTP %{http_code}]`n" -H "Content-Type: application/json" -d 
 curl.exe -s -o NUL -w "[HTTP %{http_code}]`n" -H "Content-Type: application/json" -d '{\"customerId\":2,\"items\":[{\"productId\":2,\"quantity\":1}],\"couponCode\":\"NOPE\"}' http://localhost:5199/api/orders
 ```
 
-Stop it with `Ctrl+C`. It creates `legacy-orders.db` in the folder you ran it from (git-ignored); delete it to reset the stock.
+Stop it with `Ctrl+C`. It creates `original\legacy-orders.db` (git-ignored). To reset the stock, stop the app and run `Remove-Item original\legacy-orders.db*`.
 
 ### 4. Run the refactored app and try the same requests
 
@@ -79,7 +79,7 @@ dotnet run --project refactored\OrderManagement --urls http://localhost:5107
 
 Send the same two `curl.exe` commands with port `5107`: you get **201** (total 86.40) and **400** (`Coupon NOPE was not found.`). Or open [refactored/OrderManagement/OrderManagement.http](refactored/OrderManagement/OrderManagement.http) in VS Code / Visual Studio and click **Send Request** on each case (normal order, exact stock, unknown coupon, unknown customer → 404, inactive customer → 403, invalid quantity → 400, GET by id).
 
-It creates `orders.db` in the folder you ran it from (git-ignored); delete it to reset the seed data.
+It creates `refactored\OrderManagement\orders.db` (git-ignored). Once the 4 keyboards are sold, the same order gets 409 `Available: 0` (correct). To reset the stock, stop the app (Ctrl+C) and run `Remove-Item refactored\OrderManagement\orders.db*`.
 
 ### Seed data (both apps)
 
