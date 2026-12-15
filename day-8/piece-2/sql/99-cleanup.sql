@@ -6,7 +6,8 @@
 USE IndexesDay8;
 GO
 
-CREATE NONCLUSTERED INDEX IX_Quotes_AuthorId
-ON dbo.Quotes (AuthorId)
-WITH (DROP_EXISTING = ON);
+DROP INDEX IF EXISTS IX_Quotes_AuthorIds ON dbo.Quotes;
+GO
+CREATE NONCLUSTERED INDEX IX_Quotes_AuthorIds
+ON dbo.Quotes (AuthorId);
 GO
