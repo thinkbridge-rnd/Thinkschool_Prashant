@@ -1,0 +1,9 @@
+﻿-- 02-dirty-read | Session A (reader) at SERIALIZABLE | Session B (writer) at READ COMMITTED
+09:43:05.044513 | A (spid 67) isolation level = SERIALIZABLE
+09:43:05.085103 | B (spid 57) BEGIN TRAN
+09:43:05.086791 | B: UPDATE Id=1 Balance 1000 -> 500, NOT committed (X lock held for 6 s)
+09:43:07.052626 | A: SELECT Balance FROM Accounts WHERE Id = 1 ...
+09:43:11.102341 | B: ROLLBACK - Balance is 1000 again; 500 never existed
+09:43:11.102854 | A: read Balance = 1000.00 (waited 4048 ms)
+09:43:17.119323 | A: committed Balance after B finished = 1000.00
+09:43:17.119323 | RESULT: dirty-read | SERIALIZABLE | PREVENTED - A waited 4048 ms for B, then read committed 1000.00

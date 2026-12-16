@@ -1,0 +1,9 @@
+﻿-- 02-dirty-read | Session A (reader) at READ UNCOMMITTED | Session B (writer) at READ COMMITTED
+09:42:31.188774 | A (spid 81) isolation level = READ UNCOMMITTED
+09:42:31.190708 | B (spid 67) BEGIN TRAN
+09:42:31.196203 | B: UPDATE Id=1 Balance 1000 -> 500, NOT committed (X lock held for 6 s)
+09:42:33.213609 | A: SELECT Balance FROM Accounts WHERE Id = 1 ...
+09:42:33.215601 | A: read Balance = 500.00 (waited 1 ms)
+09:42:37.200971 | B: ROLLBACK - Balance is 1000 again; 500 never existed
+09:42:39.217970 | A: committed Balance after B finished = 1000.00
+09:42:39.217970 | RESULT: dirty-read | READ UNCOMMITTED | HAPPENED - A read 500.00, a value that was rolled back
