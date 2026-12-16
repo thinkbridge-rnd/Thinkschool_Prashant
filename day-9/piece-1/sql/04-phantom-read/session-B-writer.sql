@@ -6,6 +6,8 @@
     Row locks cannot stop this (the row did not exist when A read). Only a
     key-RANGE lock (SERIALIZABLE) on 'Pune' makes B wait.
 */
+USE IsolationDay9;
+GO
 SET NOCOUNT ON;
 EXEC dbo.WaitForPartner N'B', N'A';        -- start barrier: wait until Session A is connected too
 SET TRANSACTION ISOLATION LEVEL READ COMMITTED;

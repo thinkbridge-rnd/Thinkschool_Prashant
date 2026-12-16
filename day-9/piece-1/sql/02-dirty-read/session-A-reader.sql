@@ -1,18 +1,20 @@
 /*
     DIRTY READ - Session A (reader).
     Run 01-reset.sql, then start A and B in two windows, in any order (they wait for each other).
-        sqlcmd -S "localhost\SQLEXPRESS" -d IsolationDay9 -E -W -v ISO="READ UNCOMMITTED" -i sql\02-dirty-read\session-A-reader.sql
-    Change ISO to READ COMMITTED / REPEATABLE READ / SERIALIZABLE to see it prevented.
-    (In SSMS: Query > SQLCMD Mode, or replace $(ISO) with the level by hand.)
+        sqlcmd -S "localhost\SQLEXPRESS" -d IsolationDay9 -E -W -i sql\02-dirty-read\session-A-reader.sql
+    Plain T-SQL: also runs in VS Code / SSMS (no SQLCMD mode needed).
+    Change the level on the <<ISO>> line to READ COMMITTED / REPEATABLE READ / SERIALIZABLE to see it prevented.
 
     Timeline
         t=0  B: BEGIN TRAN; UPDATE Id=1 1000 -> 500 (NOT committed, X lock held)
         t=2  A: SELECT Balance of Id=1      <- dirty read happens here, or A waits
         t=6  B: ROLLBACK (the 500 never existed)
 */
+USE IsolationDay9;
+GO
 SET NOCOUNT ON;
 EXEC dbo.WaitForPartner N'A', N'B';        -- start barrier: wait until Session B is connected too
-SET TRANSACTION ISOLATION LEVEL $(ISO);
+SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;   -- <<ISO>> change the level here; run-all.ps1 rewrites this line
 
 DECLARE @m NVARCHAR(400), @iso NVARCHAR(30), @t0 DATETIME2, @waited INT,
         @seen DECIMAL(10, 2), @final DECIMAL(10, 2);

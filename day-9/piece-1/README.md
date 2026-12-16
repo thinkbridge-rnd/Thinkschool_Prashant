@@ -102,8 +102,9 @@ day-9/piece-1/
 | `AUTO_CLOSE OFF` | Keep the DB open between connections | SQL Express turns AUTO_CLOSE on by default. The DB then shuts down after every session and logins take seconds or time out. A run hung because of this. |
 | `dbo.Accounts (Id PK, Owner, Branch, Balance)` + 6 rows | A tiny bank table: Pune has Ids 1, 2, 6 | Small enough to reason about every row |
 | `IX_Accounts_Branch` | Non-clustered index on `Branch` | The phantom query is `WHERE Branch = 'Pune'`. With the index, SERIALIZABLE locks only the *Pune key range*, not the whole table, so the demo shows a real range lock. |
-| **Session A = reader, Session B = writer** | Two scripts per anomaly, run as **two separate connections** (two different `spid`s in the output) | That is literally "two sessions". Only A's isolation level changes (`-v ISO="…"`). B stays at the default, because the anomalies are about what the *reader* is allowed to see. |
-| `$(ISO)` sqlcmd variable | One reader script runs at any of the 4 levels | The *same* script and the *same* timeline, with only the level changed, proves the level is what makes the difference |
+| **Session A = reader, Session B = writer** | Two scripts per anomaly, run as **two separate connections** (two different `spid`s in the output) | That is literally "two sessions". Only A's isolation level changes (the line marked `<<ISO>>`). B stays at the default, because the anomalies are about what the *reader* is allowed to see. |
+| One `SET TRANSACTION ISOLATION LEVEL …;   -- <<ISO>>` line in each reader | Plain T-SQL: runs as-is in `sqlcmd`, VS Code (mssql) and SSMS, with **no SQLCMD mode**. You change the level by editing that one line. `run-all.ps1` writes a temp copy with that line set to each of the 4 levels. | The *same* script and the *same* timeline, with only the level changed, proves the level is what makes the difference. (A sqlcmd `$(ISO)` variable was tried first, but it fails with `Incorrect syntax near '$'` in VS Code/SSMS unless SQLCMD mode is on.) |
+| `USE IsolationDay9; GO` at the top of each session script | Switches to the practice DB | VS Code/SSMS connections often open in `master` |
 | Reader prints the level from `sys.dm_exec_sessions` | Shows the level actually **in effect**, not just requested | Evidence |
 | `WAITFOR DELAY` steps | Fixed timeline: B acts at t=2 s, A re-reads at t=5 s, and so on | Makes the interleaving of the two sessions deterministic |
 | `dbo.WaitForPartner` (start barrier) | Each session registers in `dbo.Ready` and waits for the other before the timeline starts (THROWs after 60 s) | Two sessions never connect at the same instant. One login took about 6 s, B rolled back before A even started, and the dirty read was missed. The barrier also lets you start the two windows by hand, in either order. |
@@ -140,28 +141,28 @@ This takes about 2.5 minutes (12 demos of about 8–12 s each). It prints every 
 
 ### Step 2b: run one demo by hand in two windows (to watch it happen)
 
-Open **two** PowerShell windows (or two SSMS query windows with *Query → SQLCMD Mode* on), both in `day-9\piece-1`.
+Open **two** PowerShell windows in `day-9\piece-1`, **or two query tabs in VS Code / SSMS**: open `session-A-reader.sql` in one tab and `session-B-writer.sql` in the other, and press Run in both (no SQLCMD mode needed).
 
 ```powershell
 # any window, before EVERY demo:
 sqlcmd -S "localhost\SQLEXPRESS" -d IsolationDay9 -E -W -i sql\01-reset.sql
 
-# Window 1 - Session A (reader). Pick the level:
-sqlcmd -S "localhost\SQLEXPRESS" -d IsolationDay9 -E -W -v ISO="READ UNCOMMITTED" -i sql\02-dirty-read\session-A-reader.sql
+# Window 1 - Session A (reader). Its level is the line marked <<ISO>> in the file:
+sqlcmd -S "localhost\SQLEXPRESS" -d IsolationDay9 -E -W -i sql\02-dirty-read\session-A-reader.sql
 
 # Window 2 - Session B (writer). Start within 60 s of window 1, in either order:
 sqlcmd -S "localhost\SQLEXPRESS" -d IsolationDay9 -E -W -i sql\02-dirty-read\session-B-writer.sql
 ```
 
-Replace `02-dirty-read` with `03-non-repeatable-read` or `04-phantom-read`. Replace the `ISO` value with `READ UNCOMMITTED`, `READ COMMITTED`, `REPEATABLE READ` or `SERIALIZABLE`. Suggested pairs to try:
+Replace `02-dirty-read` with `03-non-repeatable-read` or `04-phantom-read`. To change the level, edit the reader's `<<ISO>>` line to `READ UNCOMMITTED`, `READ COMMITTED`, `REPEATABLE READ` or `SERIALIZABLE`, run `01-reset.sql`, and run both again. Each reader is saved at the level that **shows** its anomaly:
 
 | Demo | Shows the anomaly | Shows it prevented |
 |---|---|---|
-| `02-dirty-read` | `ISO="READ UNCOMMITTED"` | `ISO="READ COMMITTED"` |
-| `03-non-repeatable-read` | `ISO="READ COMMITTED"` | `ISO="REPEATABLE READ"` |
-| `04-phantom-read` | `ISO="REPEATABLE READ"` | `ISO="SERIALIZABLE"` |
+| `02-dirty-read` | `READ UNCOMMITTED` (as saved) | `READ COMMITTED` |
+| `03-non-repeatable-read` | `READ COMMITTED` (as saved) | `REPEATABLE READ` |
+| `04-phantom-read` | `REPEATABLE READ` (as saved) | `SERIALIZABLE` |
 
-In SSMS without SQLCMD mode, replace `$(ISO)` in the reader script with the level by hand, for example `SET TRANSACTION ISOLATION LEVEL READ COMMITTED;`.
+In VS Code / SSMS, the output is in the **Messages** tab of each query tab. The reader's last line is the `RESULT: ... HAPPENED / PREVENTED` verdict.
 
 ### Step 3 (optional): clean up
 
@@ -198,7 +199,7 @@ ROLLBACK;                                                            -- 500 neve
 
 **Session A (reader)**: [sql/02-dirty-read/session-A-reader.sql](sql/02-dirty-read/session-A-reader.sql)
 ```sql
-SET TRANSACTION ISOLATION LEVEL $(ISO);          -- READ UNCOMMITTED, then READ COMMITTED
+SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;   -- <<ISO>> then READ COMMITTED
 WAITFOR DELAY '00:00:02';                        -- B's UPDATE is in place
 SELECT @seen = Balance FROM dbo.Accounts WHERE Id = 1;
 WAITFOR DELAY '00:00:06';                        -- B has rolled back
@@ -229,7 +230,7 @@ REPEATABLE READ and SERIALIZABLE behave the same way ([results/02-dirty-read/](r
 
 **Session A (reader)**: [sql/03-non-repeatable-read/session-A-reader.sql](sql/03-non-repeatable-read/session-A-reader.sql)
 ```sql
-SET TRANSACTION ISOLATION LEVEL $(ISO);          -- READ COMMITTED, then REPEATABLE READ
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED;     -- <<ISO>> then REPEATABLE READ
 BEGIN TRAN;
     SELECT @r1 = Balance FROM dbo.Accounts WHERE Id = 1;   -- read #1
     WAITFOR DELAY '00:00:05';                              -- B updates at t=2
@@ -267,7 +268,7 @@ READ UNCOMMITTED: happened. SERIALIZABLE: prevented ([results/03-non-repeatable-
 
 **Session A (reader)**: [sql/04-phantom-read/session-A-reader.sql](sql/04-phantom-read/session-A-reader.sql)
 ```sql
-SET TRANSACTION ISOLATION LEVEL $(ISO);          -- REPEATABLE READ, then SERIALIZABLE
+SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;    -- <<ISO>> then SERIALIZABLE
 BEGIN TRAN;
     SELECT @c1 = COUNT(*) FROM dbo.Accounts WHERE Branch = N'Pune';   -- read #1
     WAITFOR DELAY '00:00:05';                                         -- B inserts at t=2

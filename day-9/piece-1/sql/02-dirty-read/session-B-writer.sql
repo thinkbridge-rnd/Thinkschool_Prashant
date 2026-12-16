@@ -5,6 +5,8 @@
     B changes a row, holds the change for 6 s without committing, then ROLLS BACK.
     Anyone who read 500 read data that never officially existed.
 */
+USE IsolationDay9;
+GO
 SET NOCOUNT ON;
 EXEC dbo.WaitForPartner N'B', N'A';        -- start barrier: wait until Session A is connected too
 SET TRANSACTION ISOLATION LEVEL READ COMMITTED;   -- the writer's level does not matter here

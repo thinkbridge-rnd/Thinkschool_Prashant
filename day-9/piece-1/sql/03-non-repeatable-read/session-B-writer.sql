@@ -5,6 +5,8 @@
     B changes a row that A has already read, and COMMITS. If A's level holds
     its shared lock until the end of the transaction, B has to wait.
 */
+USE IsolationDay9;
+GO
 SET NOCOUNT ON;
 EXEC dbo.WaitForPartner N'B', N'A';        -- start barrier: wait until Session A is connected too
 SET TRANSACTION ISOLATION LEVEL READ COMMITTED;

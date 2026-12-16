@@ -8,7 +8,7 @@
       3. merge both outputs by timestamp into results\<anomaly>\<level>.txt
     Then write results\summary.md: anomaly x level -> HAPPENED / PREVENTED.
 
-    Run from day-9\piece-1 (after sql\00-setup.sql):
+    Run from day-9\piece-1 (after sql\00-setup.sql). Each reader's level is the line marked <<ISO>>; this script writes a temp copy per level:
         powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1
         powershell -ExecutionPolicy Bypass -File scripts\run-all.ps1 -Server "localhost\SQLEXPRESS"
 #>
@@ -51,9 +51,17 @@ foreach ($anomaly in $anomalies) {
         $outA = Join-Path $env:TEMP "day9-$slug-A.txt"
         $outB = Join-Path $env:TEMP "day9-$slug-B.txt"
 
+        # The reader is plain T-SQL (it also runs in VS Code / SSMS), with its level on the
+        # line marked <<ISO>>. Write a temp copy with that one line set to this run's level.
+        $readerText = Get-Content $readerSql -Raw
+        $isoLine    = '(?m)^SET TRANSACTION ISOLATION LEVEL [A-Z ]+;(?=.*<<ISO>>)'
+        if ([regex]::Matches($readerText, $isoLine).Count -ne 1) { throw "No single <<ISO>> line in $readerSql" }
+        $readerRun  = Join-Path $env:TEMP "day9-$slug-reader.sql"
+        Set-Content -Path $readerRun -Value ([regex]::Replace($readerText, $isoLine, "SET TRANSACTION ISOLATION LEVEL $level;")) -Encoding UTF8
+
         # Two processes = two connections = two sessions (two different spids).
         # The start barrier (dbo.WaitForPartner) lines them up even if one logs in seconds later.
-        $argsA = "-S `"$Server`" -d $Database -E -W -b -l 30 -v ISO=`"$level`" -i `"$readerSql`" -o `"$outA`""
+        $argsA = "-S `"$Server`" -d $Database -E -W -b -l 30 -i `"$readerRun`" -o `"$outA`""
         $argsB = "-S `"$Server`" -d $Database -E -W -b -l 30 -i `"$writerSql`" -o `"$outB`""
         $pB = Start-Process sqlcmd -ArgumentList $argsB -NoNewWindow -PassThru
         $pA = Start-Process sqlcmd -ArgumentList $argsA -NoNewWindow -PassThru
@@ -77,7 +85,7 @@ foreach ($anomaly in $anomalies) {
         if (-not $result) { throw "No RESULT line for $anomaly @ $level - see $outA" }
         $summary["$anomaly|$level"] = if ($result -match '\| HAPPENED') { 'HAPPENED' } else { 'prevented' }
 
-        Remove-Item $outA, $outB -ErrorAction SilentlyContinue
+        Remove-Item $outA, $outB, $readerRun -ErrorAction SilentlyContinue
     }
 }
 

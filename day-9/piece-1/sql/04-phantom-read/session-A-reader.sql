@@ -1,7 +1,8 @@
 /*
     PHANTOM READ - Session A (reader). Run 01-reset.sql, then start A and B in two windows, any order.
-        sqlcmd -S "localhost\SQLEXPRESS" -d IsolationDay9 -E -W -v ISO="REPEATABLE READ" -i sql\04-phantom-read\session-A-reader.sql
-    Change ISO to SERIALIZABLE to see it prevented.
+        sqlcmd -S "localhost\SQLEXPRESS" -d IsolationDay9 -E -W -i sql\04-phantom-read\session-A-reader.sql
+    Plain T-SQL: also runs in VS Code / SSMS (no SQLCMD mode needed).
+    Change the level on the <<ISO>> line to SERIALIZABLE to see it prevented.
 
     Timeline
         t=0  A: BEGIN TRAN; "accounts in Pune"  -> 3 rows (1,2,6)
@@ -12,9 +13,11 @@
     Note the difference from a non-repeatable read: no row A already read changed.
     A NEW row appeared that matches A's WHERE clause.
 */
+USE IsolationDay9;
+GO
 SET NOCOUNT ON;
 EXEC dbo.WaitForPartner N'A', N'B';        -- start barrier: wait until Session B is connected too
-SET TRANSACTION ISOLATION LEVEL $(ISO);
+SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;   -- <<ISO>> change the level here; run-all.ps1 rewrites this line
 
 DECLARE @m NVARCHAR(400), @iso NVARCHAR(30),
         @c1 INT, @ids1 NVARCHAR(100), @c2 INT, @ids2 NVARCHAR(100);
