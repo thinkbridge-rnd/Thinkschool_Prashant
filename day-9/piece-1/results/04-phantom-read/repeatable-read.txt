@@ -1,8 +1,0 @@
-﻿-- 04-phantom-read | Session A (reader) at REPEATABLE READ | Session B (writer) at READ COMMITTED
-09:43:49.945445 | A (spid 67) isolation level = REPEATABLE READ; BEGIN TRAN
-09:43:49.945445 | A: read #1 accounts WHERE Branch=Pune -> 3 rows (Ids 1,2,6)
-09:43:51.975335 | B (spid 57) INSERT new Pune account Id=7 (autocommit) ...
-09:43:51.978328 | B: INSERT committed (waited 3 ms)
-09:43:54.951701 | A: read #2 accounts WHERE Branch=Pune -> 4 rows (Ids 1,2,6,7) (same transaction)
-09:43:54.951701 | A: COMMIT
-09:43:54.952862 | RESULT: phantom-read | REPEATABLE READ | HAPPENED - same query returned 3 rows then 4 rows

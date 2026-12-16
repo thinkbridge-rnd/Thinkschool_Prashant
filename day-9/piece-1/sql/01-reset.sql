@@ -1,19 +1,28 @@
-/*
-    Day 9 Piece 1 - step 1: put the 6 known rows back.
-    Run before EVERY two-session demo (it also resets the start barrier):
-        sqlcmd -S "localhost\SQLEXPRESS" -d IsolationDay9 -E -W -i sql\01-reset.sql
-*/
-SET NOCOUNT ON;
 
-DELETE FROM dbo.Ready;      -- start barrier: neither session is "here" yet
-DELETE FROM dbo.Accounts;
 
-INSERT INTO dbo.Accounts (Id, Owner, Branch, Balance) VALUES
-    (1, N'Asha',  N'Pune',   1000.00),
-    (2, N'Ravi',  N'Pune',   1500.00),
-    (3, N'Meera', N'Mumbai', 2000.00),
-    (4, N'John',  N'Mumbai',  800.00),
-    (5, N'Sara',  N'Delhi',  1200.00),
-    (6, N'Kiran', N'Pune',    700.00);
+USE IsolationDay9;
+GO
 
-SELECT Id, Owner, Branch, Balance FROM dbo.Accounts ORDER BY Id;
+-- Roll back any open transaction in this session
+IF @@TRANCOUNT > 0
+    ROLLBACK;
+GO
+
+-- Reset the account balances
+UPDATE dbo.Accounts
+SET Balance = 1000
+WHERE Id = 1;
+
+UPDATE dbo.Accounts
+SET Balance = 2000
+WHERE Id = 2;
+
+-- Remove additional test accounts
+DELETE FROM dbo.Accounts
+WHERE Id > 2;
+GO
+
+SELECT * FROM dbo.Accounts
+ORDER BY Id;
+GO
+

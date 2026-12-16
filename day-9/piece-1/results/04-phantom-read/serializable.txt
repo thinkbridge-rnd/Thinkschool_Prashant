@@ -1,8 +1,0 @@
-﻿-- 04-phantom-read | Session A (reader) at SERIALIZABLE | Session B (writer) at READ COMMITTED
-09:43:55.323437 | A (spid 67) isolation level = SERIALIZABLE; BEGIN TRAN
-09:43:55.327812 | A: read #1 accounts WHERE Branch=Pune -> 3 rows (Ids 1,2,6)
-09:43:57.385745 | B (spid 57) INSERT new Pune account Id=7 (autocommit) ...
-09:44:00.339737 | A: read #2 accounts WHERE Branch=Pune -> 3 rows (Ids 1,2,6) (same transaction)
-09:44:00.339737 | A: COMMIT
-09:44:00.341752 | RESULT: phantom-read | SERIALIZABLE | PREVENTED - same query returned 3 rows both times; B's INSERT had to wait
-09:44:00.343267 | B: INSERT committed (waited 2958 ms)

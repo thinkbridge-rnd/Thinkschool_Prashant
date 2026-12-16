@@ -13,38 +13,27 @@
     Note the difference from a non-repeatable read: no row A already read changed.
     A NEW row appeared that matches A's WHERE clause.
 */
+
 USE IsolationDay9;
 GO
-SET NOCOUNT ON;
-EXEC dbo.WaitForPartner N'A', N'B';        -- start barrier: wait until Session B is connected too
-SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;   -- <<ISO>> change the level here; run-all.ps1 rewrites this line
 
-DECLARE @m NVARCHAR(400), @iso NVARCHAR(30),
-        @c1 INT, @ids1 NVARCHAR(100), @c2 INT, @ids2 NVARCHAR(100);
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+GO
 
-SELECT @iso = CASE transaction_isolation_level
-                WHEN 1 THEN N'READ UNCOMMITTED' WHEN 2 THEN N'READ COMMITTED'
-                WHEN 3 THEN N'REPEATABLE READ'  WHEN 4 THEN N'SERIALIZABLE'
-                WHEN 5 THEN N'SNAPSHOT' END
-FROM sys.dm_exec_sessions WHERE session_id = @@SPID;
+BEGIN TRANSACTION;
 
-SET @m = CONCAT(N'A (spid ', @@SPID, N') isolation level = ', @iso, N'; BEGIN TRAN'); EXEC dbo.Say @m;
+-- First read
+SELECT *
+FROM dbo.Accounts
+WHERE Balance >= 1000;
 
-BEGIN TRAN;
-    SELECT @c1 = COUNT(*), @ids1 = STRING_AGG(CAST(Id AS NVARCHAR(10)), N',') WITHIN GROUP (ORDER BY Id)
-    FROM dbo.Accounts WHERE Branch = N'Pune';
-    SET @m = CONCAT(N'A: read #1 accounts WHERE Branch=Pune -> ', @c1, N' rows (Ids ', @ids1, N')'); EXEC dbo.Say @m;
+-- Wait for Session B to insert a record
+WAITFOR DELAY '00:00:10';
 
-    WAITFOR DELAY '00:00:05';                    -- B tries its INSERT at t=2
+-- Second read
+SELECT *
+FROM dbo.Accounts
+WHERE Balance >= 1000;
 
-    SELECT @c2 = COUNT(*), @ids2 = STRING_AGG(CAST(Id AS NVARCHAR(10)), N',') WITHIN GROUP (ORDER BY Id)
-    FROM dbo.Accounts WHERE Branch = N'Pune';
-    SET @m = CONCAT(N'A: read #2 accounts WHERE Branch=Pune -> ', @c2, N' rows (Ids ', @ids2, N') (same transaction)'); EXEC dbo.Say @m;
 COMMIT;
-EXEC dbo.Say N'A: COMMIT';
-
-SET @m = CONCAT(N'RESULT: phantom-read | ', @iso, N' | ',
-                CASE WHEN @c1 <> @c2
-                     THEN CONCAT(N'HAPPENED - same query returned ', @c1, N' rows then ', @c2, N' rows')
-                     ELSE CONCAT(N'PREVENTED - same query returned ', @c1, N' rows both times; B''s INSERT had to wait') END);
-EXEC dbo.Say @m;
+GO

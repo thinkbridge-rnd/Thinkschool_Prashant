@@ -1,8 +1,0 @@
-﻿-- 03-non-repeatable-read | Session A (reader) at READ UNCOMMITTED | Session B (writer) at READ COMMITTED
-09:43:17.512246 | A (spid 67) isolation level = READ UNCOMMITTED; BEGIN TRAN
-09:43:17.512246 | A: read #1 Balance of Id=1 = 1000.00
-09:43:19.560031 | B (spid 57) UPDATE Id=1 SET Balance = 2000 (autocommit) ...
-09:43:19.564269 | B: UPDATE committed (waited 4 ms)
-09:43:22.518880 | A: read #2 Balance of Id=1 = 2000.00 (same transaction)
-09:43:22.518880 | A: COMMIT
-09:43:22.518880 | RESULT: non-repeatable-read | READ UNCOMMITTED | HAPPENED - same row read twice: 1000.00 then 2000.00

@@ -6,17 +6,25 @@
     Row locks cannot stop this (the row did not exist when A read). Only a
     key-RANGE lock (SERIALIZABLE) on 'Pune' makes B wait.
 */
+
 USE IsolationDay9;
 GO
-SET NOCOUNT ON;
-EXEC dbo.WaitForPartner N'B', N'A';        -- start barrier: wait until Session A is connected too
-SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
 
-DECLARE @m NVARCHAR(400), @t0 DATETIME2;
+-- Wait for Session A to perform its first read
+WAITFOR DELAY '00:00:03';
 
-WAITFOR DELAY '00:00:02';                        -- A has done read #1
+BEGIN TRANSACTION;
 
-SET @m = CONCAT(N'B (spid ', @@SPID, N') INSERT new Pune account Id=7 (autocommit) ...'); EXEC dbo.Say @m;
-SET @t0 = SYSDATETIME();
-INSERT INTO dbo.Accounts (Id, Owner, Branch, Balance) VALUES (7, N'Neha', N'Pune', 3000.00);
-SET @m = CONCAT(N'B: INSERT committed (waited ', DATEDIFF(MILLISECOND, @t0, SYSDATETIME()), N' ms)'); EXEC dbo.Say @m;
+-- Insert a matching record
+INSERT INTO dbo.Accounts
+(Id, Name, Balance)
+VALUES
+(3, 'Account C', 1500);
+
+COMMIT;
+GO
+
+SELECT *
+FROM dbo.Accounts
+ORDER BY Id;
+GO
