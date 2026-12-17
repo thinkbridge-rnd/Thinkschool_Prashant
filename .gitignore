@@ -16,3 +16,6 @@
 # Local test output (CI uploads these as artifacts instead)
 **/TestResults/
 **/CoverageReport/
+
+# BenchmarkDotNet scratch output (the report worth keeping is copied into day-10/piece-1/evidence)
+**/BenchmarkDotNet.Artifacts/

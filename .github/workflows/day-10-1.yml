@@ -1,0 +1,59 @@
+name: Day-10 Piece-1 CI
+
+# Day 10 Piece 1: EF Core change tracker + AsNoTracking. Builds QuotesApi and QuotesApi.Benchmarks.
+# The demo and benchmarks need a seeded SQL Server, so they are run locally (see day-10/piece-1/README.md), not in CI.
+on:
+  push:
+    branches:
+      - main
+      - 'day-10-**'
+    paths:
+      - 'day-10/piece-1/**'
+      - '.github/workflows/day-10-1.yml'
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'day-10/piece-1/**'
+      - '.github/workflows/day-10-1.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: day-10-1-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  WORKDIR: day-10/piece-1
+  SOLUTION: QuotesApi.sln
+
+jobs:
+  build-and-test:
+    name: Build (Day 10 change tracker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ${{ env.WORKDIR }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore "$SOLUTION"
+
+      - name: Build
+        run: dotnet build "$SOLUTION" --no-restore --configuration Release
