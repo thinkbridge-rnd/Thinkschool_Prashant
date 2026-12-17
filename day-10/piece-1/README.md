@@ -116,10 +116,11 @@ If your SQL Server isn't `localhost\SQLEXPRESS`, change the connection string in
 
 **Benchmark** (`-- bench`; i5-12500H, .NET 10.0.15, SQL Server 2022 Express):
 
-| Method | Mean | Ratio | Gen0 | Gen1 | Gen2 | Allocated | Alloc Ratio |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| WithTracking | 36.46 ms | 1.00 | 1250 | 750 | 250 | 10.64 MB | 1.00 |
-| WithoutTracking | **19.32 ms** | **0.54** | 656 | 500 | 156 | **5.17 MB** | **0.49** |
+| Method          | Mean     | Error    | StdDev   | Ratio | RatioSD | Gen0      | Gen1     | Gen2     | Allocated | Alloc Ratio |
+|---------------- |---------:|---------:|---------:|------:|--------:|----------:|---------:|---------:|----------:|------------:|
+| WithTracking    | 27.34 ms | 0.720 ms | 2.090 ms |  1.01 |    0.11 | 1428.5714 | 857.1429 | 428.5714 |  10.64 MB |        1.00 |
+| WithoutTracking | 14.53 ms | 0.379 ms | 1.099 ms |  0.53 |    0.06 |  656.2500 | 500.0000 | 156.2500 |   5.17 MB |        0.49 |
+
 
 ## Exercise answer
 
