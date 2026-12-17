@@ -133,7 +133,9 @@ db.Quotes.Take(10_000).ToList();
 db.Quotes.AsNoTracking().Take(10_000).ToList();
 ```
 
-**Difference on 10,000 rows:** AsNoTracking took **19.32 ms instead of 36.46 ms (−46%)** and allocated **5.17 MB instead of 10.64 MB (−51%)**, with fewer garbage collections in every generation.
+**Difference on 10,000 rows:** AsNoTracking took 14.53 ms instead of 27.34 ms (approximately 47% faster) and allocated 5.17 MB instead of 10.64 MB (approximately 51% less memory).
+
+It also resulted in fewer garbage collections across Gen0, Gen1, and Gen2.
 
 **When I would NOT use AsNoTracking:** when I'm going to change the entities and call `SaveChanges()`. The change tracker is what notices the change and writes the `UPDATE`; without it nothing is saved. That is why `PUT /api/quotes/{id}` in [QuotesController.cs](QuotesApi/Controllers/QuotesController.cs) uses a normal tracked query.
 
