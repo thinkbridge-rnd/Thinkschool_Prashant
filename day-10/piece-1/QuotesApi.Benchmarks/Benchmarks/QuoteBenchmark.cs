@@ -31,7 +31,7 @@ public class QuoteBenchmark
     // Variant 2: WITHOUT tracking.
     // EF only reads the rows into objects and forgets them.
     [Benchmark]
-    public List<Quote> WithAsNoTracking()
+    public List<Quote> WithoutTracking()
     {
         using var db = BenchmarkDbContextFactory.Create();
         return db.Quotes.AsNoTracking().Take(10_000).ToList();

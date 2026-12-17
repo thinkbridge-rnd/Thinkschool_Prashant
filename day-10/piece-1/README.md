@@ -119,7 +119,7 @@ If your SQL Server isn't `localhost\SQLEXPRESS`, change the connection string in
 | Method | Mean | Ratio | Gen0 | Gen1 | Gen2 | Allocated | Alloc Ratio |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | WithTracking | 36.46 ms | 1.00 | 1250 | 750 | 250 | 10.64 MB | 1.00 |
-| WithAsNoTracking | **19.32 ms** | **0.54** | 656 | 500 | 156 | **5.17 MB** | **0.49** |
+| WithoutTracking | **19.32 ms** | **0.54** | 656 | 500 | 156 | **5.17 MB** | **0.49** |
 
 ## Exercise answer
 
