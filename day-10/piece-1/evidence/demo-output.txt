@@ -1,0 +1,59 @@
+EF Core change tracker demo | mode: demo | provider: sqlite
+
+1. Identity resolution: one context, one key => one object
+----------------------------------------------------------
+  tracked:     ReferenceEquals(a, b) = True   SQL commands = 2   tracked entries = 1
+               -> the 2nd query still went to the DB, but EF handed back the instance it already had.
+  re-query after in-memory edit: Name = "Edited in memory (not saved)"
+               -> the DB row still says 'Customer 001', but a tracked query does not overwrite tracked entities.
+  Find(1):     same instance = True   SQL commands still = 3 (Find checks the tracker first, no round-trip)
+  AsNoTracking: ReferenceEquals(x1, x2) = False   tracked entries = 0
+
+2. Identity resolution on a graph: 10,000 orders, each with its Customer (100 customers)
+----------------------------------------------------------------------------------------
+  Include, tracked                              orders = 10,000   Customer objects =    100   tracked entries = 10,100
+  Include, AsNoTracking                         orders = 10,000   Customer objects = 10,000   tracked entries =      0
+  Include, AsNoTrackingWithIdentityResolution   orders = 10,000   Customer objects =    100   tracked entries =      0
+  -> AsNoTracking on a graph duplicates shared rows: 10,000 Customer objects for 100 customers.
+
+3. What gets tracked: entity types yes, anything else no
+--------------------------------------------------------
+  db.Orders.Take(5)                                   (entities)                                       tracked entries = 5
+  db.Orders.Take(5).Select(o => new OrderRow(...))    (DTO)                                            tracked entries = 0
+  db.Orders.Take(5).Select(o => new { o.Id, o.Total }) (anonymous scalars)                             tracked entries = 0
+  db.Orders.Take(5).Select(o => new { Order = o, o.Customer.Name }) (entity INSIDE a projection)       tracked entries = 5
+  db.Orders.Take(5).AsNoTracking()                    (entities, opted out)                            tracked entries = 0
+  -> an entity inside an anonymous type is still tracked: projecting is not automatically 'no tracking'.
+
+4. Entity states: what SaveChanges will do is decided by the tracker
+--------------------------------------------------------------------
+  loaded    -> Unchanged
+  edited    -> Modified
+  removed   -> Deleted
+  added     -> Added
+  stranger  -> Detached
+  edited's modified properties: Status: 'Cancelled' -> 'Refunded'   (from the original-value snapshot)
+  (not saved; the context is disposed)
+
+5. The bite: editing an AsNoTracking entity and calling SaveChanges does nothing
+--------------------------------------------------------------------------------
+  no tracking: SaveChanges() wrote 0 row(s)   <- silently lost
+  after Update(c): SaveChanges() wrote 1 row(s)   (but the UPDATE sets all columns, not just Email)
+  tracked:     SaveChanges() wrote 1 row(s)   (UPDATE only sets Email)
+
+6. The bite: a second object with an already-tracked key
+--------------------------------------------------------
+  InvalidOperationException: The instance of entity type 'Customer' cannot be tracked because another instance with the same key value for {'Id'} is already being tracked.
+  -> typical in web apps: load to validate (tracked), then Update(dtoMappedToEntity). Load with AsNoTracking, or edit the loaded instance.
+
+7. Read-mostly context: make NoTracking the default, opt in with AsTracking()
+-----------------------------------------------------------------------------
+  default query:      tracked entries = 0
+  with .AsTracking(): tracked entries = 100
+
+8. EF Core 10: ExecuteUpdate with a regular lambda, and it never touches the tracker
+------------------------------------------------------------------------------------
+  ExecuteUpdate changed 1 row in the DB, in one UPDATE statement, without loading anything
+  tracked instance still says:     Name = "Customer 005"   state = Unchanged
+  tracked re-query still says:     Name = "Customer 005"   (identity resolution keeps the stale object)
+  after db.Entry(c).Reload():      Name = "Renamed by ExecuteUpdate"

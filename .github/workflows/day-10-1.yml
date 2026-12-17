@@ -1,0 +1,74 @@
+name: Day-10 Piece-1 CI
+
+# Day 10 Piece 1: EF Core change tracker + AsNoTracking. Builds the demo and runs the tests that pin identity
+# resolution, tracked-vs-untracked queries, the no-tracking lost-update bite and EF Core 10 ExecuteUpdate.
+# In-memory SQLite: no database service is needed. Benchmarks are not run in CI (shared runners are too noisy).
+on:
+  push:
+    branches:
+      - main
+      - 'day-10-**'
+    paths:
+      - 'day-10/piece-1/**'
+      - '.github/workflows/day-10-1.yml'
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'day-10/piece-1/**'
+      - '.github/workflows/day-10-1.yml'
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: day-10-1-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+  WORKDIR: day-10/piece-1
+  TESTS: tests/ChangeTracking.Tests/ChangeTracking.Tests.csproj
+
+jobs:
+  build-and-test:
+    name: Build and test (Day 10 change tracker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ${{ env.WORKDIR }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore "$TESTS"
+
+      - name: Build
+        run: dotnet build "$TESTS" --no-restore --configuration Release
+
+      - name: Tests
+        run: >
+          dotnet test "$TESTS" --no-build --configuration Release
+          --logger "trx;LogFileName=test-results.trx"
+          --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: day-10-1-test-results
+          path: ${{ env.WORKDIR }}/TestResults/**/*.trx
+          if-no-files-found: error
