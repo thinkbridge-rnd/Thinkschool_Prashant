@@ -3,23 +3,19 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <RootNamespace>ChangeTracking.Demo</RootNamespace>
-    <!-- BenchmarkDotNet needs full PDBs and no debugger-friendly codegen to give honest numbers. -->
-    <DebugType>pdbonly</DebugType>
-    <DebugSymbols>true</DebugSymbols>
+    <ImplicitUsings>enable</ImplicitUsings>
     <Optimize>true</Optimize>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="ChangeTracking.Tests" />
+    <!-- Reuse the API's Quote model and QuotesDbContext. -->
+    <ProjectReference Include="..\QuotesApi\QuotesApi.csproj" />
   </ItemGroup>
 
 </Project>

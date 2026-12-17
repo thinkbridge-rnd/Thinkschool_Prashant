@@ -2,186 +2,141 @@
 
 > EF Core's change tracker is invisible until it bites you. Demonstrate identity resolution, when entities are tracked vs not, and the read-path win of `AsNoTracking()`. Measure allocations/time on a 10k-row read with and without tracking.
 
-**Exercise:** paste the two query variants, the timing/allocation difference, and one line on when you would NOT use `AsNoTracking`. The answer is in [The exercise answer](#the-exercise-answer).
+**Exercise:** paste the two query variants, the timing/allocation difference, and one line on when you would NOT use `AsNoTracking`. The answer is [at the bottom](#exercise-answer).
 
-Stack: .NET 10, **EF Core 10.0.16**, BenchmarkDotNet 0.15.8, xUnit. SQLite by default, so it runs with no setup. Set one environment variable to run it on SQL Server.
+Stack: .NET 10, EF Core 10, SQL Server (local `localhost\SQLEXPRESS`), BenchmarkDotNet.
 
----
+## Folder structure
 
-## The idea in 30 seconds
+```
+day-10/piece-1/
+├── QuotesApi/                          Web API
+│   ├── Controllers/QuotesController.cs   GET = AsNoTracking, PUT = tracking
+│   ├── Data/QuotesDbContext.cs
+│   ├── Models/Quote.cs
+│   ├── Migrations/                       creates the Quotes table
+│   ├── appsettings.json                  connection string
+│   └── Program.cs                        applies migrations on start
+├── QuotesApi.Benchmarks/               Console app
+│   ├── Benchmarks/QuoteBenchmark.cs      tracking vs AsNoTracking on 10,000 rows
+│   ├── Data/BenchmarkDbContextFactory.cs creates the DbContext
+│   ├── Demos/ChangeTrackerDemo.cs        shows how the change tracker behaves
+│   ├── Program.cs                        "demo" or "bench"
+│   └── QuotesApi.Benchmarks.csproj
+├── sql/
+│   ├── 01-seed-benchmark-data.sql        inserts 10,000 quotes
+│   └── 02-check-record-count.sql         checks there are 10,000
+└── QuotesApi.sln
+```
 
-- A `DbContext` holds a **change tracker**. Each entity it returns from a normal query is registered there with a **state** (`Unchanged`, `Modified`, `Added`, `Deleted`, `Detached`) and a **snapshot of its original values**.
-- `SaveChanges()` calls **DetectChanges**: it compares each tracked entity with its snapshot and writes `UPDATE`/`INSERT`/`DELETE` for the differences. That is why a "load, change a property, save" flow needs no extra code.
-- The tracker also keeps an **identity map** (key → instance). Within one context, a given primary key is **always the same object**. This is **identity resolution**.
-- All of that costs CPU and memory **per row**: an `InternalEntityEntry`, a snapshot, and an identity-map entry. On a read-only path (list screens, reports, GET endpoints) you pay it for nothing.
-- `AsNoTracking()` turns it off for one query: rows go straight into objects, and nothing is recorded.
+## The concept (simple)
 
-## The concept in more detail
+**Change tracker.** When you read an entity with EF Core, the `DbContext` remembers it:
+- its **state** (`Unchanged`, `Modified`, `Added`, `Deleted`)
+- a **copy of its original values**
 
-### 1. What the change tracker is
-`DbContext` is a **unit of work**. It remembers what you loaded so it can work out what you changed. For each tracked entity it stores:
+When you call `SaveChanges()`, EF compares the current values with that copy and writes an `UPDATE` only for what changed. That's why "load → change a property → SaveChanges" just works.
 
-| Stored | Why |
-|---|---|
-| Entity state | Tells `SaveChanges` whether to INSERT, UPDATE, DELETE, or do nothing |
-| Original-value snapshot | `DetectChanges` compares current with original values, so only the changed columns go in the `UPDATE` |
-| Identity-map entry (key → instance) | Identity resolution, `Find()`, and fixing up navigation properties |
+**Identity resolution.** In one `DbContext`, the same Id always gives you **the same object**. Read quote 1 twice and you get one object back, not two.
 
-### 2. Identity resolution
-- In one context, **one key = one object**. Query `Customer 1` twice and you get the same reference (`ReferenceEquals == true`).
-- The second query **still runs SQL**. EF then sees the key is already tracked and returns the existing instance.
-- **Gotcha:** a tracked query does **not** overwrite the tracked instance with fresh database values. If you edited it in memory, or another process changed the row, you keep seeing the old object. Use `Entry(x).Reload()` or a fresh context.
-- `Find(key)` checks the tracker **first**, so if the entity is already there it makes no round trip.
-- On graphs it decides **how many objects** you get. 10,000 orders across 100 customers with `Include(o => o.Customer)`:
-  - tracked → 100 `Customer` objects
-  - `AsNoTracking` → **10,000** `Customer` objects (one per row)
-  - `AsNoTrackingWithIdentityResolution` → 100 objects, nothing left tracked
+**Tracked or not tracked?**
 
-### 3. When an entity is tracked and when it isn't
 | Query | Tracked? |
 |---|---|
-| `db.Orders.ToList()` (returns entity types) | **Yes**, state `Unchanged` |
-| `db.Orders.AsNoTracking()` | No |
-| `.Select(o => new OrderRow(...))`: DTO or anonymous type of **scalars** | No (not entity types) |
-| `.Select(o => new { Order = o, o.Customer.Name })`: entity **inside** a projection | **Yes**: projecting doesn't switch tracking off |
-| `Add` / `Attach` / `Update` / `Remove` | Yes: `Added` / `Unchanged` / `Modified` (all columns) / `Deleted` |
-| `new Order { ... }` the context has never seen | No: `Detached` |
-| Context built with `UseQueryTrackingBehavior(NoTracking)` | No, unless the query says `.AsTracking()` |
-| `ExecuteUpdate` / `ExecuteDelete` | Bypasses the tracker completely: tracked instances go stale |
+| `db.Quotes.ToList()` | Yes |
+| `db.Quotes.AsNoTracking().ToList()` | No |
+| `db.Quotes.Select(q => new { q.Id, q.Author })` | No (not an entity) |
 
-### 4. How it bites
-1. **Lost update:** you load with `AsNoTracking`, change a property, call `SaveChanges()`, and **0 rows** are written. There is no error.
-2. **Duplicate key:** you load an entity (tracked), then `Update(new Customer { Id = 4, ... })` from a DTO. EF throws *"another instance with the same key value is already being tracked."*
-3. **Stale data:** `ExecuteUpdate` changes the row, but the tracked object, and every tracked re-query, still shows the old values until `Reload()`.
-4. **Hidden cost:** a 10k-row read builds 10k entries and snapshots that are never used. Every later `SaveChanges()` or `ChangeTracker.Entries()` then runs `DetectChanges` over all of them.
+**Why AsNoTracking is faster.** Tracking costs extra memory and CPU **for every row** (an entry, a copy of the values, a lookup). If you only *read* the data, for example to return JSON from a GET endpoint, that work is wasted. `AsNoTracking()` skips it.
 
-### 5. EF Core 10 (what this builds on)
-EF Core 10 is the LTS release that ships with .NET 10. The features related to this piece:
-- **`ExecuteUpdate` takes a regular (block) lambda.** Setters can now be conditional (`if (x) s.SetProperty(...)`). Before, you had to build expression trees by hand. This is **used in demo §8 and in a test**, and they also show that `ExecuteUpdate` bypasses the change tracker.
-- **Named query filters:** several global filters per entity, which you can turn off one at a time (`IgnoreQueryFilters(["SoftDelete"])`).
-- **`LeftJoin` / `RightJoin` LINQ operators**, instead of the `GroupJoin` + `SelectMany` + `DefaultIfEmpty` pattern.
-- **Complex types:** JSON column mapping, optional complex types, and struct support.
-- SQL Server: `vector` and `json` data types (vector search).
+**The trap.** If you read with `AsNoTracking()`, change something and call `SaveChanges()`, **nothing is saved** (0 rows) and there is no error.
 
----
-
-## Files
-
-| File | What |
-|---|---|
-| [src/ChangeTracking.Demo/Model.cs](src/ChangeTracking.Demo/Model.cs) | `Customer` (1) → `Order` (many), the `OrderRow` DTO, and `ShopContext` |
-| [src/ChangeTracking.Demo/Database.cs](src/ChangeTracking.Demo/Database.cs) | Provider choice (SQLite or SQL Server), a seed of **100 customers + 10,000 orders** (deterministic, `Random(42)`), and `CommandCounter`, an interceptor that proves when EF hits the DB |
-| [src/ChangeTracking.Demo/ReadQueries.cs](src/ChangeTracking.Demo/ReadQueries.cs) | **The query variants.** Benchmarks, quick measure and tests all use these same methods |
-| [src/ChangeTracking.Demo/ConceptDemos.cs](src/ChangeTracking.Demo/ConceptDemos.cs) | `demo` mode: 8 sections, each showing one behaviour |
-| [src/ChangeTracking.Demo/QuickMeasure.cs](src/ChangeTracking.Demo/QuickMeasure.cs) | `measure` mode: Stopwatch + `GC.GetAllocatedBytesForCurrentThread()`, 15 iterations, about 10 s |
-| [src/ChangeTracking.Demo/ReadBenchmarks.cs](src/ChangeTracking.Demo/ReadBenchmarks.cs) | `bench` mode: BenchmarkDotNet with `[MemoryDiagnoser]` (the numbers to paste) |
-| [tests/ChangeTracking.Tests/](tests/ChangeTracking.Tests/ChangeTrackerBehaviourTests.cs) | 14 xUnit tests that pin each behaviour (in-memory SQLite) |
-| [evidence/](evidence/) | My run: demo output, quick measure on SQLite and SQL Server, and the BenchmarkDotNet report |
-
-Each benchmark operation is **a new `DbContext` + read all 10,000 orders**, the same as one web request.
-
----
+**EF Core 10.** EF Core 10 is the LTS version that ships with .NET 10. New in it: `ExecuteUpdate` accepts a normal lambda with `if` statements, named query filters, and `LeftJoin`/`RightJoin` in LINQ.
 
 ## Steps to run
 
-Prerequisites: the .NET 10 SDK or newer (`dotnet --list-sdks`). Nothing else is needed for SQLite; the database file goes in `%TEMP%\changetracker-day10.db` and is recreated on every run.
+You need the .NET 10 SDK, SQL Server Express (`localhost\SQLEXPRESS`) and `sqlcmd`. Run these from `day-10\piece-1` in PowerShell.
 
+**1. Build**
 ```powershell
-cd day-10\piece-1
-
-# 1. Build and run the tests (14 tests, about 15 s)
-dotnet test
-
-# 2. The concept walkthrough: identity resolution, what is tracked, the bites, EF 10 ExecuteUpdate
-dotnet run -c Release --project src/ChangeTracking.Demo -- demo
-
-# 3. Quick timing/allocation table (about 10 s, rough numbers)
-dotnet run -c Release --project src/ChangeTracking.Demo -- measure
-
-# 4. The real measurement: BenchmarkDotNet + MemoryDiagnoser (about 5 min; ALWAYS -c Release)
-dotnet run -c Release --project src/ChangeTracking.Demo -- bench
-#    report: BenchmarkDotNet.Artifacts\results\ChangeTracking.Demo.ReadBenchmarks-report-github.md
-#    just the two exercise variants, faster:   -- bench --filter *ReadBenchmarks.Tracking *ReadBenchmarks.AsNoTracking --job short
+dotnet build QuotesApi.sln
 ```
 
-**On SQL Server** (for example the local SQL Server Express from Day 9). The demo creates and drops its own database, `ChangeTrackerDay10`:
+**2. Create the database.** Run the API once; it applies the migration and creates `QuotesDay10` with the `Quotes` table. Stop it with Ctrl+C.
 ```powershell
-$env:DAY10_PROVIDER = "sqlserver"
-# optional; this is the default:
-# $env:DAY10_SQLSERVER = "Server=localhost\SQLEXPRESS;Database=ChangeTrackerDay10;Trusted_Connection=True;TrustServerCertificate=True"
-dotnet run -c Release --project src/ChangeTracking.Demo -- measure
-Remove-Item Env:DAY10_PROVIDER     # back to SQLite
+dotnet run --project QuotesApi
 ```
-Environment variables are used rather than CLI arguments because BenchmarkDotNet runs each benchmark in a **child process**. The child inherits the environment, but not our arguments.
+(Or, without starting the API: `dotnet ef database update --project QuotesApi`.)
 
----
-
-## The exercise answer
-
-### The two query variants ([ReadQueries.cs](src/ChangeTracking.Demo/ReadQueries.cs))
-```csharp
-// Variant 1: tracking (the default). Each of the 10,000 Orders gets an entry, a snapshot and an identity-map slot.
-public static List<Order> Tracking(ShopContext db) =>
-    db.Orders.ToList();
-
-// Variant 2: no tracking. Rows are materialised straight into objects; nothing is recorded.
-public static List<Order> NoTracking(ShopContext db) =>
-    db.Orders.AsNoTracking().ToList();
+**3. Insert 10,000 quotes and check them**
+```powershell
+sqlcmd -S "localhost\SQLEXPRESS" -E -l 60 -i sql\01-seed-benchmark-data.sql
+sqlcmd -S "localhost\SQLEXPRESS" -E -l 60 -i sql\02-check-record-count.sql     # expect 10000
 ```
 
-### Timing/allocation difference: 10,000 rows, BenchmarkDotNet + MemoryDiagnoser
-My run: i5-12500H, Windows 11, .NET 10.0.15, EF Core 10.0.16, SQLite ([full report](evidence/benchmark-sqlite.md)):
+**4. Run the change tracker demo** (identity resolution, what is tracked, the trap, a quick measure)
+```powershell
+dotnet run -c Release --project QuotesApi.Benchmarks -- demo
+```
 
-| Method | Mean | Ratio | Gen0 | Gen1 | Gen2 | **Allocated** | Alloc Ratio |
+**5. Run the benchmark** (about 3 minutes; always `-c Release`)
+```powershell
+dotnet run -c Release --project QuotesApi.Benchmarks -- bench
+```
+The results table is printed at the end and saved to `BenchmarkDotNet.Artifacts\results\`.
+
+**Optional: try the API** while step 2 is running:
+```powershell
+curl.exe http://localhost:5000/api/quotes?take=5      # use the port printed at startup
+```
+
+If your SQL Server isn't `localhost\SQLEXPRESS`, change the connection string in `QuotesApi/appsettings.json`, and either set `$env:QUOTES_DB` for the benchmarks or edit `BenchmarkDbContextFactory.cs`.
+
+## My results
+
+**Demo** (`-- demo`):
+```
+1. Identity resolution
+   Tracking:     same object? True
+   AsNoTracking: same object? False
+
+2. What gets tracked (reading 100 quotes)
+   Normal query:       100 tracked
+   AsNoTracking query: 0 tracked
+   Select(new {...}):  0 tracked
+
+3. Saving changes
+   AsNoTracking + SaveChanges: 0 row(s) saved
+   Tracking     + SaveChanges: 1 row(s) saved
+
+4. Quick measure: read 10,000 quotes (average of 10 runs)
+   With tracking   :   82.1 ms    10.77 MB allocated
+   With AsNoTracking:   27.8 ms     5.15 MB allocated
+```
+
+**Benchmark** (`-- bench`; i5-12500H, .NET 10.0.15, SQL Server 2022 Express):
+
+| Method | Mean | Ratio | Gen0 | Gen1 | Gen2 | Allocated | Alloc Ratio |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| **Tracking** | **49.75 ms** | 1.00 | 1500 | 1000 | 400 | **11.37 MB** | 1.00 |
-| **AsNoTracking** | **23.81 ms** | **0.49** | 594 | 375 | 125 | **4.99 MB** | **0.44** |
-| Projection to DTO | 20.62 ms | 0.42 | 563 | 344 | 94 | 4.54 MB | 0.40 |
+| WithTracking | 36.46 ms | 1.00 | 1250 | 750 | 250 | 10.64 MB | 1.00 |
+| WithAsNoTracking | **19.32 ms** | **0.54** | 656 | 500 | 156 | **5.17 MB** | **0.49** |
 
-**AsNoTracking: about 2× faster (−52% time) and 56% fewer allocations (11.37 → 4.99 MB per read), with 2.5–3× fewer GC collections in every generation (Gen2: 400 → 125 per 1,000 reads).** A DTO projection is cheaper still, because it is untracked *and* reads fewer columns.
+## Exercise answer
 
-The same read on **SQL Server 2022 Express** (quick measure, [evidence/measure-sqlserver.txt](evidence/measure-sqlserver.txt)): 10.77 MB → **4.10 MB** (−62%), median 75.6 ms → **11.6 ms**. Stopwatch numbers are noisier; use the BenchmarkDotNet table for the headline.
+**The two query variants** ([QuoteBenchmark.cs](QuotesApi.Benchmarks/Benchmarks/QuoteBenchmark.cs)):
+```csharp
+// 1. With tracking (default)
+db.Quotes.Take(10_000).ToList();
 
-### The graph read: where identity resolution changes the trade-off
-| Method (10k orders + `Include(Customer)`) | Mean | Allocated | Customer objects | Tracked entries |
-|---|---:|---:|---:|---:|
-| Include, tracking | 86.77 ms | 14.92 MB | 100 | 10,100 |
-| Include, AsNoTracking | 56.28 ms | 11.86 MB | **10,000** | 0 |
-| Include, AsNoTrackingWithIdentityResolution | 89.66 ms | **18.43 MB** | 100 | 0 |
-
-Observations:
-- With `Include`, `AsNoTracking` still wins on time and memory, but it creates **10,000 copies** of 100 customers. If the caller compares references or changes "the" customer, that's a bug.
-- `AsNoTrackingWithIdentityResolution` fixes the duplicates, but in this run it was **not cheaper than tracking**: it builds a throw-away identity map for the query. Use it for correctness (shared instances), not for speed.
-
-### One line: when would I NOT use AsNoTracking
-**When I'm going to change those entities and call `SaveChanges` in the same context (load → modify → save). The tracker is what turns my edits into an `UPDATE`. Without it the change is silently dropped (0 rows; demo §5), or I have to `Update()` the whole row, writing every column and risking the "already tracked" exception.**
-
----
-
-## What the demo prints (my run, SQLite)
-
-Full output: [evidence/demo-output.txt](evidence/demo-output.txt). Highlights:
-```
-1. tracked:     ReferenceEquals(a, b) = True   SQL commands = 2   tracked entries = 1
-   re-query after in-memory edit: Name = "Edited in memory (not saved)"
-   Find(1):     same instance = True   SQL commands still = 3 (Find checks the tracker first, no round-trip)
-   AsNoTracking: ReferenceEquals(x1, x2) = False   tracked entries = 0
-2. Include, tracked                              orders = 10,000   Customer objects =    100   tracked entries = 10,100
-   Include, AsNoTracking                         orders = 10,000   Customer objects = 10,000   tracked entries =      0
-   Include, AsNoTrackingWithIdentityResolution   orders = 10,000   Customer objects =    100   tracked entries =      0
-3. ...Select(o => new OrderRow(...))           (DTO)                       tracked entries = 0
-   ...Select(o => new { Order = o, o.Customer.Name }) (entity INSIDE a projection)  tracked entries = 5
-5. no tracking: SaveChanges() wrote 0 row(s)   <- silently lost
-   tracked:     SaveChanges() wrote 1 row(s)   (UPDATE only sets Email)
-6. InvalidOperationException: The instance of entity type 'Customer' cannot be tracked because another instance with the same key value for {'Id'} is already being tracked.
-8. tracked instance still says:     Name = "Customer 005"   state = Unchanged
-   after db.Entry(c).Reload():      Name = "Renamed by ExecuteUpdate"
+// 2. Without tracking
+db.Quotes.AsNoTracking().Take(10_000).ToList();
 ```
 
-## Rules of thumb I'm taking away
-1. **Read-only path → `AsNoTracking()`**, or better, **project to a DTO** (untracked, and fewer columns).
-2. **Read-mostly context or service →** `UseQueryTrackingBehavior(NoTracking)` as the default, with `.AsTracking()` where you write.
-3. **Load → modify → save → keep tracking.** That is what the tracker is for.
-4. **No-tracking graphs** repeat shared rows. If you need shared instances, use `AsNoTrackingWithIdentityResolution()` or a projection.
-5. **After `ExecuteUpdate`/`ExecuteDelete`**, don't trust tracked instances: `Reload()` them or use a new context.
-6. Keep contexts **short-lived** (one per request or unit of work). A long-lived context keeps growing its tracker, and every `SaveChanges` gets slower.
+**Difference on 10,000 rows:** AsNoTracking took **19.32 ms instead of 36.46 ms (−46%)** and allocated **5.17 MB instead of 10.64 MB (−51%)**, with fewer garbage collections in every generation.
+
+**When I would NOT use AsNoTracking:** when I'm going to change the entities and call `SaveChanges()`. The change tracker is what notices the change and writes the `UPDATE`; without it nothing is saved. That is why `PUT /api/quotes/{id}` in [QuotesController.cs](QuotesApi/Controllers/QuotesController.cs) uses a normal tracked query.
+
+## Troubleshooting (things I hit)
+
+- **Timeouts / very slow SQL Server:** check free RAM. With less than about 1 GB free, Windows pages SQL Server out and queries stall. Close other apps and re-run.
+- **SQL Server Express sets `AUTO_CLOSE ON` for new databases.** The database shuts down after the last connection closes, which makes timings jump. The seed script turns it off.
