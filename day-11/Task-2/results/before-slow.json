@@ -1,0 +1,12 @@
+{
+  "note": "BEFORE, measured 2026-12-18 16:23: /slow-quotes (N+1), no index on Quotes.AuthorId (only PK_Quotes)",
+  "endpoint": "/api/quotes/slow-quotes",
+  "requests": 989,
+  "failed": 0,
+  "p50": 236.1645,
+  "p95": 351.37317999999937,
+  "p99": 1935.991156,
+  "avg": 304.14922123356934,
+  "min": 168.5039,
+  "max": 2439.8736
+}

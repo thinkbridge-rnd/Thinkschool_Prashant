@@ -25,7 +25,9 @@ Target was ≥10× on P99: **met (1.94 s → 183 ms)**.
 
 \* One request out of 9,229 took 10.02 s. It is a single outlier, probably a pause on this laptop. SQL Server Express here runs short of memory, as seen in Task 1. It does not affect P99, because 1% of 9,229 is about 92 requests.
 
-Raw numbers: [../results/slow.json](../results/slow.json) and [../results/fast.json](../results/fast.json).
+Raw numbers: [../results/before-slow.json](../results/before-slow.json) and [../results/after-fast.json](../results/after-fast.json).
+
+![Response time before vs after](../images/latency-before-after.svg)
 
 ## 1. Same load for before and after
 
@@ -56,6 +58,8 @@ k6 run -e ENDPOINT=fast load-test.js    # after
 | [appsettings.json](appsettings.json) | Database → `QuotesDay11Task2` | Task 2 has its own database, so Task 1 is not touched |
 | [Properties/launchSettings.json](Properties/launchSettings.json) | Port **5159** (Task 1 uses 5158), no browser | Task 1 and Task 2 can run at the same time |
 | [load-test.js](load-test.js) | `-e ENDPOINT=slow` or `fast`; saves `../results/<endpoint>.json` | The same load for before and after |
+| [../images/](../images/) | Before/after latency chart and plan diagrams (SVG, drawn from the measured data) | The pictures in this README |
+| [../results/](../results/) | `beforePlan.png`, `afterPlan.png` (SSMS screenshots), `.sqlplan` files, k6 JSON | The evidence |
 | [../sql/](../sql/) | `01-seed.sql`, `02-before-drop-index.sql`, `03-execution-plan.sql`, `04-after-create-index.sql` | Data, the before/after index states and the plans |
 
 `/slow-quotes` is kept unchanged, so the "before" can always be measured again.
@@ -163,11 +167,13 @@ Captured with [../sql/03-execution-plan.sql](../sql/03-execution-plan.sql) (`SET
 
 ### Before: the per-author query, run 1 + N times per request
 
-[../results/before-per-author.sqlplan](../results/before-per-author.sqlplan)
+Screenshot of the actual plan in SSMS (no index on AuthorId):
 
-```
-SELECT  <-  Clustered Index Scan (PK_Quotes)
-```
+![Before plan: Clustered Index Scan](../results/beforePlan.png)
+
+![Before plan explained](../images/plan-before.svg)
+
+Plan file: [../results/before-per-author.sqlplan](../results/before-per-author.sqlplan)
 
 | Item | Value |
 |---|---|
@@ -177,17 +183,19 @@ SELECT  <-  Clustered Index Scan (PK_Quotes)
 | Logical reads | **266 pages** per author |
 | Per request (25 authors) | 26 statements, ~6,652 pages |
 
+### After: with the covering index
+
+Screenshot of the actual plan in SSMS for the same per-author query, now with `IX_Quotes_AuthorId_Covering`:
+
+![After plan: Index Seek on the covering index](../results/afterPlan.png)
+
+The Clustered Index Scan (0.016 s) has become an **Index Seek** (0.000 s) on the covering index.
+
 ### After: the single query, run once per request
 
-[../results/after-single-query.sqlplan](../results/after-single-query.sqlplan) (25 authors)
+![After plan explained](../images/plan-after.svg)
 
-```
-SELECT
-  └─ Nested Loops (Left Outer Join)          <- the OUTER APPLY
-       ├─ Top (25)
-       │    └─ Index Scan  IX_Authors_Name    <- already in Name order, so no Sort
-       └─ Index Seek  IX_Quotes_AuthorId_Covering   (once per author, no Key Lookup)
-```
+Plan file: [../results/after-single-query.sqlplan](../results/after-single-query.sqlplan) (25 authors)
 
 | Item | Value |
 |---|---|
@@ -232,6 +240,8 @@ sqlcmd -S "localhost\SQLEXPRESS" -d QuotesDay11Task2 -E -i ..\sql\01-seed.sql   
 
 **3. BEFORE: remove the index, then load-test the slow endpoint**
 
+Run the `02` script first. Without it, the covering index is still there and the "before" run measures the N+1 *with* the index, which is much faster and not the real before.
+
 ```powershell
 sqlcmd -S "localhost\SQLEXPRESS" -d QuotesDay11Task2 -E -i ..\sql\02-before-drop-index.sql   # only PK_Quotes left
 curl.exe -s -o NUL -w "%{http_code} %{time_total}s`n" "http://localhost:5159/api/quotes/slow-quotes?count=25"   # warm-up
@@ -246,7 +256,7 @@ curl.exe -s -o NUL -w "%{http_code} %{time_total}s`n" "http://localhost:5159/api
 k6 run -e ENDPOINT=fast load-test.js
 ```
 
-Compare the two P99 lines. The results are also saved in `..\results\slow.json` and `..\results\fast.json`.
+Compare the two P99 lines. Each k6 run also writes `..\results\slow.json` or `..\results\fast.json`, which the **next** run overwrites. The runs documented above are kept separately in `before-slow.json` and `after-fast.json`.
 
 **5. Execution plans**
 
