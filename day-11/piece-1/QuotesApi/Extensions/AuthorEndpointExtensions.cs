@@ -5,16 +5,16 @@ using QuotesApi.Infrastructure;
 namespace QuotesApi.Extensions;
 
 /// <summary>
-/// Day 11: "every author with their 3 newest quotes", written two ways.
+/// Day 11: a deliberately slow endpoint to profile.
 ///
-///   GET /api/authors/latest-quotes/slow   the deliberately slow version: N+1 queries
-///   GET /api/authors/latest-quotes/fast   the fix: one query
+///   GET /api/authors/latest-quotes/slow   every author with their 3 newest quotes
 ///
-/// Both return exactly the same JSON, so only the profiling shows the difference.
-/// The other half of the slowness, the missing index, is in the database, not here:
-/// sql/02-drop-index.sql removes IX_Quotes_AuthorId_CreatedAt and sql/04-add-index.sql puts it back.
+/// Slow for two reasons:
+///   1. N+1 queries (here, in the code): one query for the authors, then one query PER author.
+///   2. Missing index (in the database): sql/02-drop-index.sql removes IX_Quotes_AuthorId_CreatedAt,
+///      so every per-author query scans the whole Quotes table and sorts it.
 ///
-/// The endpoints use QuotesDbContext directly (not IQuoteRepository) so the query is visible in one place.
+/// The endpoint uses QuotesDbContext directly (not IQuoteRepository) so the query is visible in one place.
 /// </summary>
 public static class AuthorEndpointExtensions
 {
@@ -54,27 +54,6 @@ public static class AuthorEndpointExtensions
         })
         .AllowAnonymous()
         .WithName("GetAuthorsLatestQuotesSlow");
-
-        // FAST: the same data in ONE query. EF Core turns the inner quotes query into a
-        // ROW_NUMBER() ... PARTITION BY AuthorId subquery and joins it to Authors.
-        group.MapGet("/latest-quotes/fast", async (QuotesDbContext db, CancellationToken ct) =>
-        {
-            return await db.Authors
-                .AsNoTracking()
-                .OrderBy(a => a.Id)
-                .Select(a => new AuthorLatestQuotesResponse(
-                    a.Id,
-                    a.Name,
-                    db.Quotes
-                        .Where(q => q.AuthorId == a.Id)
-                        .OrderByDescending(q => q.CreatedAt)
-                        .Take(QuotesPerAuthor)
-                        .Select(q => q.Text)
-                        .ToList()))
-                .ToListAsync(ct);
-        })
-        .AllowAnonymous()
-        .WithName("GetAuthorsLatestQuotesFast");
 
         return endpoints;
     }

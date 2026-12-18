@@ -8,6 +8,9 @@
     Why this much data: with a few rows every query is fast, index or not. The missing index only
     hurts when SQL Server has to scan a big table, and the N+1 only hurts when there are many authors.
 */
+USE QuotesDay11;
+GO
+
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;   -- needed for tables with a filtered index (sqlcmd defaults it to OFF)
 SET XACT_ABORT ON;          -- any error rolls the whole seed back

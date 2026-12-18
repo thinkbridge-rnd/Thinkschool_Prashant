@@ -7,16 +7,17 @@
         From the command line (the plan comes back as XML in the result):
         sqlcmd -S "localhost\SQLEXPRESS" -d QuotesDay11 -E -l 60 -y 0 -i sql\03-execution-plan.sql
 
-    Run it twice: once after sql/02-drop-index.sql (no index) and once after sql/04-add-index.sql (index).
-    The statements below are copied from the API log (EF Core's "Executed DbCommand" lines), so they are
+    Run it after sql/02-drop-index.sql, so the index is missing (the state being profiled).
+    The statement below is copied from the API log (EF Core's "Executed DbCommand" lines), so they are
     exactly what the endpoints send.
 
     What to look at:
         Messages tab  -> "logical reads" (pages read; less is better) and "CPU time / elapsed time"
-        Plan          -> NO index: Clustered Index Scan (reads the whole table) + Sort,
+        Plan          -> Clustered Index Scan (reads the whole table) + Sort,
                          and a green "Missing Index" hint at the top of the plan.
-                         WITH index: Index Seek on IX_Quotes_AuthorId_CreatedAt + Top, no Sort.
 */
+USE QuotesDay11;
+GO
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
 
@@ -28,7 +29,7 @@ SET STATISTICS IO ON;
 SET STATISTICS TIME ON;
 SET STATISTICS XML ON;   -- returns the ACTUAL plan of each statement as an XML result
 
-/* 1. SLOW endpoint: this statement runs ONCE PER AUTHOR (100 times for one HTTP request).
+/* 1. The slow endpoint's per-author query: this statement runs ONCE PER AUTHOR (100 times for one HTTP request).
       Author 1 shown here. */
 EXEC sp_executesql
     N'SELECT TOP(@p) [q].[Text]
@@ -38,26 +39,12 @@ ORDER BY [q].[CreatedAt] DESC',
     N'@p int, @author_Id int',
     @p = 3, @author_Id = 1;
 
-/* 2. FAST endpoint: ONE statement for all authors. */
-SELECT [a].[Id], [a].[Name], [q1].[Text], [q1].[Id]
-FROM [Authors] AS [a]
-LEFT JOIN (
-    SELECT [q0].[Text], [q0].[Id], [q0].[AuthorId], [q0].[CreatedAt]
-    FROM (
-        SELECT [q].[Text], [q].[Id], [q].[AuthorId], ROW_NUMBER() OVER(PARTITION BY [q].[AuthorId] ORDER BY [q].[CreatedAt] DESC) AS [row], [q].[CreatedAt]
-        FROM [Quotes] AS [q]
-        WHERE [q].[IsDeleted] = CAST(0 AS bit)
-    ) AS [q0]
-    WHERE [q0].[row] <= 3
-) AS [q1] ON [a].[Id] = [q1].[AuthorId]
-ORDER BY [a].[Id], [q1].[AuthorId], [q1].[CreatedAt] DESC;
-
 SET STATISTICS XML OFF;
 SET STATISTICS TIME OFF;
 SET STATISTICS IO OFF;
 
-/* 3. SQL Server's own "missing index" suggestions for this database (filled while queries run).
-      Empty after sql/04-add-index.sql, because nothing is missing any more. */
+/* 2. SQL Server's own "missing index" suggestions for this database (filled while queries run).
+      Filled while the slow endpoint runs without the index. */
 SELECT
     d.statement                AS TableName,
     d.equality_columns         AS EqualityColumns,

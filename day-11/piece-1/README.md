@@ -1,6 +1,6 @@
 # Day 11 Piece 1: Profile a slow endpoint
 
-> Performance day. Add a deliberately slow endpoint to your Week-1 API (e.g. an N+1 over authors→quotes plus a missing index). Profile it: capture p50/p99 under load (use bombardier or k6), the SQL it emits, and the execution plan.
+> Performance day. Add a deliberately slow endpoint to your Week-1 API (e.g. an N+1 over authors→quotes plus a missing index). Profile it: capture p50/p99 under load (use `bombardier` or `k6`), the SQL it emits, and the execution plan.
 
 **Starting point:** a copy of the Day 7 Piece 3 `QuotesApi`, the latest version of the Week-1 API. It already has `Authors → Quotes` (`Quote.AuthorId`) and runs on SQL Server.
 
@@ -8,20 +8,20 @@
 
 ## The idea in 30 seconds
 
-We build an endpoint that is slow for **two separate reasons**, then measure it in three ways:
+`GET /api/authors/latest-quotes/slow` returns every author with their 3 newest quotes. It is slow for **two reasons**:
 
 | Problem | Where it lives | What it costs |
 |---|---|---|
-| **N+1 queries** | C# code: a query **inside a loop** | 1 query for the authors + 1 query **per author** = **101 round trips** for 100 authors |
-| **Missing index** | Database: no index on `Quotes(AuthorId, CreatedAt)` | Every one of those queries **reads the whole Quotes table** (50,000 rows) and sorts it, just to find 3 rows |
+| **N+1 queries** | C# code: a query **inside a loop** | 1 query for the authors + 1 query **per author** = **101 SQL statements** for one request |
+| **Missing index** | Database: no index on `Quotes(AuthorId, CreatedAt)` | Each of those statements **reads the whole Quotes table** (50,000 rows) and sorts it, to return 3 rows |
 
-| Profiling tool | Answers the question |
-|---|---|
-| **k6** (load test) | How slow is it for users? **p50** (the typical request) and **p99** (the slowest 1%) under load |
-| **SQL log** (EF Core) | What SQL does the endpoint send, and how many statements? |
-| **Execution plan** (SQL Server) | Why is each statement slow? Scan or seek, sort, rows read |
+We profile it in the three ways the task asks:
 
-Then we fix both problems and measure again.
+| Tool | Question it answers | Result |
+|---|---|---|
+| **k6** (load test) | How slow is it for users under load? | **p50 19.2 s, p99 19.8 s** |
+| **SQL log** (EF Core) | What SQL does it send, and how much? | **101 statements** per request |
+| **Execution plan** (SQL Server) | Why is each statement slow? | **Clustered Index Scan** of 50,000 rows **+ Sort**, plus SQL Server's own **Missing Index** hint |
 
 ---
 
@@ -38,48 +38,36 @@ foreach (var author in authors)
         .Select(q => q.Text).ToListAsync();
 }
 ```
-- With 100 authors that's **1 + 100 = 101 SQL commands** for **one** HTTP request.
-- Each command has a fixed cost (network round trip, SQL Server work, EF Core overhead), even when the query itself is tiny. 101 small costs add up.
+- With 100 authors that's **1 + 100 = 101 SQL statements** for **one** HTTP request.
+- Each statement has a fixed cost (network round trip, SQL Server work, EF Core overhead). 101 of them add up.
 - It grows with the data: 1,000 authors means 1,001 queries.
-- It's easy to miss because the code reads naturally and returns the right answer. You only see it in the SQL log or a trace (Day 5 found one in Jaeger).
-
-**Fix:** ask for everything in **one** query and let the database do the grouping:
-```csharp
-db.Authors.Select(a => new AuthorLatestQuotesResponse(a.Id, a.Name,
-    db.Quotes.Where(q => q.AuthorId == a.Id)
-             .OrderByDescending(q => q.CreatedAt).Take(3)
-             .Select(q => q.Text).ToList()))
-```
-EF Core turns this into **1 SQL statement** using `ROW_NUMBER() OVER (PARTITION BY AuthorId ...)`.
+- It's easy to miss because the code reads naturally and gives the right answer. You only see it in the SQL log or a trace.
 
 ### 2. Missing index
-A table without a suitable index is like a book without an index page: to find one author's quotes, you read every page.
+A table without a suitable index is like a book without an index page: to find one author's quotes, SQL Server reads every page.
 
-| | Without `IX_Quotes_AuthorId_CreatedAt` | With it |
-|---|---|---|
-| How SQL Server finds an author's quotes | **Clustered Index Scan**: reads all 50,000 rows | **Index Seek**: jumps straight to that author |
-| How it gets the newest 3 | **Sort** all of that author's rows by `CreatedAt` | Rows are already stored newest-first, so it reads 3 and stops (**Top**) |
-| Extra cost of the sort | Needs a **memory grant** (RAM for sorting) | No sort, no memory grant |
+- **Without** `IX_Quotes_AuthorId_CreatedAt`: a **Clustered Index Scan** reads all 50,000 rows to find one author's 500, then a **Sort** orders them by `CreatedAt` to pick the newest 3. The sort also needs a **memory grant** (RAM for sorting).
+- **With** the index `(AuthorId, CreatedAt DESC)`: SQL Server could **seek** straight to the author and read the 3 newest rows, which are already in order. No scan, no sort.
 
-The index `(AuthorId ASC, CreatedAt DESC) WHERE IsDeleted = 0` matches the query exactly: filter by author, order by newest, live quotes only.
+N+1 and the missing index **multiply**: the expensive scan-and-sort runs **100 times per request**.
 
 ### 3. p50 and p99 (percentiles)
 Sort all request times from fastest to slowest:
-- **p50 (median):** half the requests were faster than this. It's the **typical** experience.
+- **p50 (median):** half the requests were faster. It's the **typical** experience.
 - **p99:** 99% were faster, 1% slower. It's the **worst experience most users still see**.
 
-Averages hide problems: one 10-second request among fast ones barely moves the average, but it shows up in p99. Under load the gap between p50 and p99 grows, because requests start **waiting** for each other (connection pool, SQL Server CPU, memory).
+Averages hide problems; percentiles show both the typical user and the unlucky ones.
 
 ### 4. Load testing with k6
-k6 simulates many users. `VUS=10` means 10 virtual users, each sending a request, waiting for the answer and sending the next, for 30 seconds. It reports p50, p90, p99, requests per second and failures. The script is [load-tests/latest-quotes.js](load-tests/latest-quotes.js).
+k6 simulates users. `10 VUs for 30s` means 10 virtual users, each sending a request, waiting for the answer and sending the next, for 30 seconds. It reports p50, p90, p99, requests per second and failures. The script is [load-tests/latest-quotes.js](load-tests/latest-quotes.js).
 
 ### 5. Reading the SQL the API sends
-In Development, `appsettings.Development.json` sets `Microsoft.EntityFrameworkCore.Database.Command` to `Debug`, so every SQL statement EF Core runs is printed in the API console as `Executed DbCommand (Xms)`. The **trace ID** at the start of each log line groups all the statements of one HTTP request, which is how we counted 101.
+In Development, `appsettings.Development.json` sets `Microsoft.EntityFrameworkCore.Database.Command` to `Debug`, so every SQL statement EF Core runs is printed in the API console as `Executed DbCommand (Xms)`. The **trace ID** at the start of each log line groups all statements of one HTTP request, which is how we counted 101.
 
 ### 6. Execution plans
 An execution plan is SQL Server's step-by-step recipe for a query. Things to look for:
 - **Scan** (reads everything) vs **Seek** (jumps to the rows)
-- **Sort**: expensive and needs memory
+- **Sort**: expensive, and needs memory
 - **Logical reads** (`SET STATISTICS IO ON`): 8 KB pages read; lower is better
 - The green **"Missing Index"** hint: SQL Server telling you which index it wanted
 
@@ -89,34 +77,35 @@ An execution plan is SQL Server's step-by-step recipe for a query. Things to loo
 
 | File | Change | Why |
 |---|---|---|
-| [QuotesApi/Extensions/AuthorEndpointExtensions.cs](QuotesApi/Extensions/AuthorEndpointExtensions.cs) | **New.** `GET /api/authors/latest-quotes/slow` (N+1) and `GET /api/authors/latest-quotes/fast` (1 query) | The slow endpoint the task asks for, plus the fixed version. Both return **identical JSON** |
-| [QuotesApi/Contracts/AuthorLatestQuotesResponse.cs](QuotesApi/Contracts/AuthorLatestQuotesResponse.cs) | **New.** `AuthorId`, `Author`, `LatestQuotes` | Response shape shared by both endpoints |
-| [QuotesApi/Program.cs](QuotesApi/Program.cs) | One line: `app.MapAuthorEndpoints();` | Registers the new endpoints |
-| [QuotesApi/appsettings.Development.json](QuotesApi/appsettings.Development.json) | Database `QuotesDay7` → **`QuotesDay11`** | Day 11 gets its own database, so Day 7's data and indexes are not touched |
-| [QuotesApi/Properties/launchSettings.json](QuotesApi/Properties/launchSettings.json) | `KeyVault__Uri: ""`, `launchBrowser: false` | **Safety.** The User Secrets this project shares with Day 4–7 contain a Key Vault URI, so a normal `dotnet run` would connect to Azure Key Vault and send telemetry to App Insights. A load test must not push thousands of requests' worth of telemetry to Azure. The empty environment variable overrides the secret, so the app logs `Application Insights is off` |
+| [QuotesApi/Extensions/AuthorEndpointExtensions.cs](QuotesApi/Extensions/AuthorEndpointExtensions.cs) | **New.** `GET /api/authors/latest-quotes/slow` | The deliberately slow endpoint (N+1) |
+| [QuotesApi/Contracts/AuthorLatestQuotesResponse.cs](QuotesApi/Contracts/AuthorLatestQuotesResponse.cs) | **New.** `AuthorId`, `Author`, `LatestQuotes` | The endpoint's response shape |
+| [QuotesApi/Program.cs](QuotesApi/Program.cs) (line 190) | Added `app.MapAuthorEndpoints();` | Registers the endpoint |
+| [QuotesApi/appsettings.Development.json](QuotesApi/appsettings.Development.json) (line 3) | Database `QuotesDay7` → **`QuotesDay11`** | Day 11 gets its own database, so Day 7's data and indexes are not touched |
+| [QuotesApi/Properties/launchSettings.json](QuotesApi/Properties/launchSettings.json) | `KeyVault__Uri: ""`, `launchBrowser: false` | **Safety.** The User Secrets this project shares with Day 4–7 contain a Key Vault URI, so a normal `dotnet run` would connect to Azure Key Vault and send telemetry to App Insights. The empty environment variable overrides the secret, and the app logs `Application Insights is off` |
 | [sql/01-seed-perf-data.sql](sql/01-seed-perf-data.sql) | **New.** 100 authors × 500 quotes = 50,000 quotes | With little data everything is fast. A missing index only hurts on a big table, and N+1 only hurts with many authors |
 | [sql/02-drop-index.sql](sql/02-drop-index.sql) | **New.** Drops `IX_Quotes_AuthorId_CreatedAt` | Creates the "missing index" problem |
-| [sql/03-execution-plan.sql](sql/03-execution-plan.sql) | **New.** Runs both endpoints' exact SQL with `STATISTICS IO/TIME/XML` plus the missing-index DMVs | Captures the execution plans |
-| [sql/04-add-index.sql](sql/04-add-index.sql) | **New.** Recreates the index exactly as the EF migration defines it | The index fix |
-| [load-tests/latest-quotes.js](load-tests/latest-quotes.js) | **New.** k6 script; prints p50/p90/p99 and saves `results/<label>.json` | The load test |
-| [run-load-tests.ps1](run-load-tests.ps1) | **New.** Runs all 4 combinations and prints one table | One command for the whole measurement |
+| [sql/03-execution-plan.sql](sql/03-execution-plan.sql) | **New.** Runs the endpoint's exact per-author SQL with `STATISTICS IO/TIME/XML`, plus the missing-index DMVs | Captures the execution plan |
+| [sql/04-add-index.sql](sql/04-add-index.sql) | **New.** Puts the index back | **Optional cleanup** after profiling, so the database matches the EF model again |
+| [load-tests/latest-quotes.js](load-tests/latest-quotes.js) | **New.** k6 script; prints p50/p90/p99 and saves `results/slow-no-index.json` | The load test |
+| [run-load-tests.ps1](run-load-tests.ps1) | **New.** Drops the index, sends one warm-up request, runs k6 | One command for the load test |
+| [results/](results/) | **New.** `slow-no-index.json` (k6 numbers) and `slow-no-index.sqlplan` (the actual plan; open it in SSMS) | Evidence |
 
-No migration was added. The index is part of the EF model (Day 7), and the scripts only switch it off and on in the database to show its effect.
+No migration was added. The index is part of the EF model (Day 7); the scripts only switch it off in the database to create the problem.
 
 ---
 
 ## Steps to run
 
-**Prerequisites:** .NET 10 SDK, SQL Server Express (`localhost\SQLEXPRESS`), `sqlcmd`, and **k6**. Install k6 with `winget install k6 --source winget`, or download the zip from <https://github.com/grafana/k6/releases> and use the `k6.exe` inside. **Close heavy apps first**: see [Troubleshooting](#troubleshooting-memory).
+**Prerequisites:** .NET 10 SDK, SQL Server Express (`localhost\SQLEXPRESS`), `sqlcmd`, and **k6**. Install k6 with `winget install k6 --source winget`, or download the zip from <https://github.com/grafana/k6/releases> and use the `k6.exe` inside. Close heavy apps first: see [Troubleshooting](#troubleshooting-memory).
 
-All commands below run from `D:\thinkSchool\day-11\piece-1` in PowerShell.
+All commands run from `D:\thinkSchool\day-11\piece-1` in PowerShell.
 
 **1. Start the API** (window 1). The first start creates the `QuotesDay11` database through the migrations.
 ```powershell
 cd QuotesApi
 dotnet run --launch-profile http
 ```
-Wait for `Now listening on: http://localhost:5235`. Check that it also prints `Application Insights is off`.
+Wait for `Now listening on: http://localhost:5235`, and check that it also prints `Application Insights is off`.
 
 **2. Load the data and remove the index** (window 2)
 ```powershell
@@ -124,42 +113,66 @@ sqlcmd -S "localhost\SQLEXPRESS" -d QuotesDay11 -E -l 60 -i sql\01-seed-perf-dat
 sqlcmd -S "localhost\SQLEXPRESS" -d QuotesDay11 -E -l 60 -i sql\02-drop-index.sql        # only PK_Quotes is left
 ```
 
-**3. Try both endpoints once** (browser or curl). They must return the same JSON.
+**3. Call the endpoint once and capture the SQL**
 ```powershell
-curl.exe http://localhost:5235/api/authors/latest-quotes/slow
-curl.exe http://localhost:5235/api/authors/latest-quotes/fast
+curl.exe -s -o NUL -w "slow: %{http_code} %{time_total}s`n" http://localhost:5235/api/authors/latest-quotes/slow
 ```
-**This is where you capture the SQL:** look at window 1. The slow call prints 101 `Executed DbCommand` blocks; the fast call prints one.
+Look at window 1: one `SELECT ... FROM [Authors]`, then 100 × `SELECT TOP(@p) ... WHERE ... [AuthorId] = @author_Id`.
 
-**4. Capture the execution plans, without the index**
+**4. Capture the execution plan**
 - **SSMS:** open `sql\03-execution-plan.sql`, connect to `QuotesDay11`, press **Ctrl+M** (Include Actual Execution Plan), then run it. Look at the *Execution plan* tab and the *Messages* tab (logical reads).
 - **Command line:** `sqlcmd -S "localhost\SQLEXPRESS" -d QuotesDay11 -E -l 60 -y 0 -i sql\03-execution-plan.sql`
+- Or just open the saved plan, [results/slow-no-index.sqlplan](results/slow-no-index.sqlplan), in SSMS.
 
-**5. Run the load tests:** all 4 combinations, about 2½ minutes. The script drops and adds the index by itself.
+**5. Load test: p50/p99** (about 1 minute)
 ```powershell
 .\run-load-tests.ps1                         # if k6 is on PATH
 .\run-load-tests.ps1 -K6 C:\tools\k6.exe     # or give the path to k6.exe
 ```
-Or run a single test by hand:
-```powershell
-k6 run -e VARIANT=slow -e LABEL=slow-no-index load-tests\latest-quotes.js
-```
-**bombardier alternative** (same idea, one command; `-l` prints the latency percentiles):
+**bombardier alternative** (same idea; `-l` prints the latency percentiles):
 ```powershell
 bombardier -c 10 -d 30s -l http://localhost:5235/api/authors/latest-quotes/slow
 ```
 
-**6. Capture the execution plans again, with the index** (the script left it in place): repeat step 4 and compare.
-
-**7. Stop the API** with Ctrl+C in window 1.
+**6. Optional cleanup:** put the index back, then stop the API with Ctrl+C.
+```powershell
+sqlcmd -S "localhost\SQLEXPRESS" -d QuotesDay11 -E -l 60 -i sql\04-add-index.sql
+```
 
 ---
 
-## Results
+## Results (my run)
 
-### The SQL each endpoint emits (captured from the API log)
+### 1. p50 / p99 under load (k6)
+`GET /api/authors/latest-quotes/slow`, index missing, **10 VUs for 30 s** ([results/slow-no-index.json](results/slow-no-index.json)):
+```
+=== 1-slow-no-index  (http://localhost:5235/api/authors/latest-quotes/slow, 10 VUs, 30s) ===
+requests : 20  (0.5 req/s)   failed: 0.00%
+p50      : 19246.3 ms
+p90      : 19694.1 ms
+p99      : 19804.6 ms
+avg/max  : 19217.9 ms / 19829.5 ms
+```
 
-**Slow endpoint: 101 statements for one request.** Measured with no index and no load: **1,350 ms**, `responded 200 in 1349.8 ms`.
+| Metric | Value |
+|---|---:|
+| **p50** | **19,246 ms** (19.2 s) |
+| p90 | 19,694 ms |
+| **p99** | **19,805 ms** (19.8 s) |
+| avg / min / max | 19,218 / 18,585 / 19,830 ms |
+| Requests in 30 s | 20 (**0.5 requests/second**) |
+| Failed | 0% |
+
+A single request without load (curl): **19.7 s**.
+
+What the numbers say:
+- **Every request takes about 19 seconds.** For a list of 100 authors, that is unusable.
+- **p50 and p99 are almost the same** (19.2 s vs 19.8 s). The slowness isn't bad luck on a few requests: **every** request does the same 101 queries and the same 100 table scans.
+- **0.5 requests/second** with 10 users: the server can serve only one request every 2 seconds. Each request holds a database connection and SQL Server's CPU for 19 s, so the users wait on each other.
+- **0% failed:** the endpoint is slow but correct, which is exactly why this kind of problem reaches production.
+
+### 2. The SQL it emits (from the API log)
+**101 statements for one request:**
 ```sql
 -- statement 1 of 101: the authors
 SELECT [a].[Id], [a].[Name]
@@ -172,62 +185,72 @@ FROM [Quotes] AS [q]
 WHERE [q].[IsDeleted] = CAST(0 AS bit) AND [q].[AuthorId] = @author_Id
 ORDER BY [q].[CreatedAt] DESC
 ```
+From the log: `Executed DbCommand (20ms)` … `(51ms)` for each per-author statement, then
+`HTTP GET /api/authors/latest-quotes/slow responded 200 in 19731.5631 ms`.
+
 `[q].[IsDeleted] = CAST(0 AS bit)` comes from the soft-delete query filter (`HasQueryFilter`) that Day 7 put on `Quote`.
 
-**Fast endpoint: 1 statement for all authors.**
-```sql
-SELECT [a].[Id], [a].[Name], [q1].[Text], [q1].[Id]
-FROM [Authors] AS [a]
-LEFT JOIN (
-    SELECT [q0].[Text], [q0].[Id], [q0].[AuthorId], [q0].[CreatedAt]
-    FROM (
-        SELECT [q].[Text], [q].[Id], [q].[AuthorId],
-               ROW_NUMBER() OVER(PARTITION BY [q].[AuthorId] ORDER BY [q].[CreatedAt] DESC) AS [row],
-               [q].[CreatedAt]
-        FROM [Quotes] AS [q]
-        WHERE [q].[IsDeleted] = CAST(0 AS bit)
-    ) AS [q0]
-    WHERE [q0].[row] <= 3
-) AS [q1] ON [a].[Id] = [q1].[AuthorId]
-ORDER BY [a].[Id], [q1].[AuthorId], [q1].[CreatedAt] DESC
+### 3. The execution plan (per-author statement, index missing)
+Captured with [sql/03-execution-plan.sql](sql/03-execution-plan.sql), actual plan: [results/slow-no-index.sqlplan](results/slow-no-index.sqlplan).
 ```
-`ROW_NUMBER() ... PARTITION BY AuthorId` numbers each author's quotes newest-first, and `row <= 3` keeps the newest 3. This is the database doing the "per author" loop in one pass.
+Top (3 rows)
+ └─ Sort  (ORDER BY CreatedAt DESC)            memory grant 1,024 KB
+     └─ Clustered Index Scan  PK_Quotes        rows read: 50,000  (the WHOLE table)
+```
+`SET STATISTICS IO / TIME`:
+```
+Table 'Quotes'. Scan count 1, logical reads 1473, physical reads 597, read-ahead reads 1469
+SQL Server Execution Times: CPU time = 47 ms,  elapsed time = 167 ms
+```
+SQL Server's own **Missing Index** suggestion (in the plan and in `sys.dm_db_missing_index_details`):
 
-### p50 / p99 under load (k6, 10 VUs, 30 s each)
-*To be filled in by `.\run-load-tests.ps1`. It could not run on my machine; see Troubleshooting.*
+| Table | Equality columns | Include columns | Estimated improvement |
+|---|---|---|---:|
+| `Quotes` | `IsDeleted, AuthorId` | `Text, CreatedAt` | **93.9%** |
 
-| Test | Index | Endpoint | Requests | Req/s | p50 | p99 |
-|---|---|---|---:|---:|---:|---:|
-| 1 | no | slow (N+1) | | | | |
-| 2 | no | fast (1 query) | | | | |
-| 3 | yes | slow (N+1) | | | | |
-| 4 | yes | fast (1 query) | | | | |
+What the plan says:
+- **Clustered Index Scan:** to find **one** author's quotes, SQL Server reads **all 50,000 rows** (1,473 pages), because no index starts with `AuthorId`.
+- **Sort:** it then sorts that author's rows by `CreatedAt` to find the newest 3. A sort needs a **memory grant** (1 MB here).
+- **Top:** only then does it keep 3 rows. Nearly everything it read is thrown away.
+- **This plan runs 100 times per request.** 100 × about 170–190 ms ≈ **17–19 s**, which is exactly the p50 k6 measured. The execution plan explains the load-test number.
+- SQL Server estimates that the missing index would make this query **93.9% cheaper**.
 
-### Execution plans
-*To be filled in from `sql\03-execution-plan.sql`, before and after the index.*
-
-| Statement | Without index | With index |
-|---|---|---|
-| Per-author query (runs 100× per request) | expect: Clustered Index Scan + Sort, Missing Index hint | expect: Index Seek + Top |
-| Fast single query | expect: Clustered Index Scan + Sort for `ROW_NUMBER` | expect: Index Scan in index order, no Sort |
+### How it all fits together
+```
+1 HTTP request
+ └─ 101 SQL statements (N+1)                         <- SQL log
+     └─ 100 × (scan 50,000 rows + sort)              <- execution plan
+         └─ ≈ 19 s per request, 0.5 req/s            <- k6: p50 19.2 s, p99 19.8 s
+```
 
 ---
 
 ## Troubleshooting: memory
 
-On my laptop (7.6 GB RAM, about 0.8 GB free with the browser and VS Code open), SQL Server Express was squeezed to **82 MB**. Its pool for query memory grants shrank to **about 7 MB**. Every query that sorts, and both endpoints sort, then waited for memory (wait type **`RESOURCE_SEMAPHORE`**) until the 30-second timeout, and the API returned **500**. Load-test numbers from that state measure the RAM shortage, not the code.
+These numbers come from a laptop with 7.6 GB of RAM and only about **0.7 GB free**. SQL Server Express was squeezed to about 57 MB, with a pool of about 5–7 MB for sort memory grants. That makes everything slower than on a healthy machine (more disk reads: `physical reads 597` above). It doesn't change the conclusions; the N+1 and the full scans are there either way.
 
 How to check:
 ```sql
 SELECT physical_memory_in_use_kb/1024 AS sql_mem_mb, process_physical_memory_low FROM sys.dm_os_process_memory;
 SELECT target_memory_kb/1024 AS grant_pool_mb, waiter_count FROM sys.dm_exec_query_resource_semaphores;
 ```
-If `process_physical_memory_low = 1` or the grant pool is only a few MB: close the browser and other heavy apps, restart the SQL Server service (`Restart-Service 'MSSQL$SQLEXPRESS'` in an **admin** PowerShell), and run again.
+If `process_physical_memory_low = 1` or the grant pool is only a few MB, queries that sort can wait for memory (wait type **`RESOURCE_SEMAPHORE`**) until they time out after 30 s, and the API returns **500**. To fix it:
+1. Close the browser and other heavy apps. Rebooting the laptop is the surest way to clear memory pressure.
+2. Optional: tell SQL Server to keep at least 1 GB once it has it, so Windows can't squeeze it back down to a few MB:
+   ```powershell
+   sqlcmd -S "localhost\SQLEXPRESS" -E -Q "EXEC sp_configure 'show advanced options', 1; RECONFIGURE; EXEC sp_configure 'min server memory (MB)', 1024; RECONFIGURE;"
+   ```
+   To undo it later, run the same command with `16` (the default) instead of `1024`.
+3. Restart the SQL Server service in an **admin** PowerShell: `Restart-Service 'MSSQL$SQLEXPRESS'`, then run again.
 
-The same problem made the first version of the seed script hang. An `ORDER BY` on the 50,000-row insert needed a memory grant it never got, so the script no longer sorts.
+The same problem made the first version of the seed script hang: an `ORDER BY` on the 50,000-row insert needed a memory grant it never got. The seed script no longer sorts.
+
+## What would fix it (not part of this task)
+1. **N+1 → one query:** load all authors with their newest quotes in a single statement (a projection that EF Core turns into `ROW_NUMBER() OVER (PARTITION BY AuthorId ...)`), so 101 statements become 1.
+2. **Missing index → add it:** `sql/04-add-index.sql` recreates `IX_Quotes_AuthorId_CreatedAt`, so the plan becomes **Index Seek + Top**, with no scan and no sort.
 
 ## Rules I'm taking away
-1. **No queries inside loops.** Load related data in one query (projection, `Include`, or a grouped query).
+1. **No queries inside loops.** Load related data in one query.
 2. **Index for the query you run:** filter columns first, then sort columns, in the sort direction.
-3. **Measure p50 and p99 under load**, not one request in a browser. Problems like waiting for memory or connections only appear under concurrency.
+3. **Measure p50 and p99 under load**, not one request in a browser.
 4. **Read the SQL and the plan** before guessing: the SQL log shows *how many* queries run, and the plan shows *why* each one is slow.

@@ -8,6 +8,8 @@
     author's quotes except reading the WHOLE Quotes table (a Clustered Index Scan) and sorting.
     Put it back with sql/04-add-index.sql.
 */
+USE QuotesDay11;
+GO
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
 

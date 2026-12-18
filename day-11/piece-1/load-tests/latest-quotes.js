@@ -1,10 +1,9 @@
-// Day 11 load test: GET /api/authors/latest-quotes/{slow|fast} under constant load.
+// Day 11 load test: GET /api/authors/latest-quotes/slow under constant load.
 //
-//   k6 run -e VARIANT=slow -e LABEL=slow-no-index load-tests/latest-quotes.js
+//   k6 run load-tests/latest-quotes.js
 //
 // Options (all optional):
-//   VARIANT   slow | fast                    which endpoint to hit           (default slow)
-//   LABEL     name for the results file      results/<LABEL>.json            (default VARIANT)
+//   LABEL     name for the results file      results/<LABEL>.json            (default slow-no-index)
 //   VUS       virtual users (parallel users)                                 (default 10)
 //   DURATION  how long to run                                                (default 30s)
 //   BASE_URL  where the API runs                                             (default http://localhost:5235)
@@ -12,10 +11,9 @@
 import http from 'k6/http';
 import { check } from 'k6';
 
-const VARIANT = __ENV.VARIANT || 'slow';
-const LABEL = __ENV.LABEL || VARIANT;
+const LABEL = __ENV.LABEL || 'slow-no-index';
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:5235';
-const URL = `${BASE_URL}/api/authors/latest-quotes/${VARIANT}`;
+const URL = `${BASE_URL}/api/authors/latest-quotes/slow`;
 
 export const options = {
   vus: Number(__ENV.VUS || 10),          // 10 users...
