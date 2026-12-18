@@ -27,10 +27,10 @@ SELECT *
 FROM dbo.Accounts
 WHERE Balance >= 1000;
 
--- Wait for Session B to insert a record
+-- -- Wait for Session B to insert a record
 WAITFOR DELAY '00:00:10';
 
--- Second read
+-- -- Second read
 SELECT *
 FROM dbo.Accounts
 WHERE Balance >= 1000;

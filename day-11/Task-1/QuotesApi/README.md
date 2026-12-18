@@ -4,7 +4,7 @@
 
 Added an endpoint in **QuoteEndpointExtensions.cs** -> calls **Slow** in **QuoteRepository** that fetches authors and then fetches quotes for each author separately inside a foreach loop.
 
-`GET /api/quotes/slow-quotes?count=N` loads N authors (default 100, allowed 1 to 200), so one request runs 1 + N SQL queries.
+`GET /api/quotes/slow-quotes?count=N` loads N authors (default 100, allowed 1 to 200).
 
 ```csharp
 var authors = await _context.Authors
@@ -30,7 +30,7 @@ foreach (var author in authors)
 }
 ```
 
-This creates an N+1 query problem: 101 SQL queries are executed for a request with the default 100 authors.
+This creates an N+1 query problem: 1 query for the authors + 1 query per author. With 100 authors, 101 SQL queries are executed for one request.
 
 ## 2. Added sample data
 
@@ -73,8 +73,7 @@ SELECT COUNT(*) FROM Quotes;
 
 - Total authors: 200
 - Total quotes: 20000
-
-Database: `QuotesDay11Task1` (SQL Server Express, `localhost\SQLEXPRESS`).
+- Database: `QuotesDay11Task1` on `localhost\SQLEXPRESS`
 
 ## 3. Checked indexes
 
@@ -94,64 +93,55 @@ DROP INDEX IF EXISTS IX_Quotes_AuthorId
 ON dbo.Quotes;
 ```
 
+After this, only `PK_Quotes` is left.
+
 ## 4. Load testing using k6
 
 Installed k6 and created a `load-test.js` file.
 
-Configured 5 virtual users for 1 minute and checked whether each request returned status code 200.
+- 5 virtual users for 1 minute.
+- Mixed traffic, like real users:
+  - 95% of requests ask for 25 authors (`?count=25`, 26 queries).
+  - 5% (1 in 20) ask for all 200 authors (`?count=200`, 201 queries).
+- Checks that every request returns status code 200.
+- P50/P95/P99 are taken from successful responses only. If more than 1% of requests fail, the script prints `INVALID RUN`.
 
-The traffic is mixed, like real users:
-- 95% of requests ask for 25 authors (`?count=25`, 26 queries).
-- 5% (1 in 20) ask for all 200 authors (`?count=200`, 201 queries).
+Started the API with the EF Core SQL log turned off, because printing every SQL statement to the console slows every request down:
 
-Every request is an N+1. The large ones are what make the slow tail (P99).
+```powershell
+cd D:\thinkSchool\day-11\Task-1\QuotesApi
+${env:Serilog__MinimumLevel__Override__Microsoft.EntityFrameworkCore.Database.Command} = "Warning"
+dotnet run
+```
 
-- P50/P95/P99 are calculated from **successful (200) responses only**. A failed request can return in a few milliseconds, and mixing those in makes P50 look fast when nothing worked.
-- If more than 1% of requests fail, the script prints `INVALID RUN`, and those numbers are not used.
-- At the end it prints a P50/P95/P99 table.
+Ran the load test in a second terminal:
 
 ```powershell
 k6 run load-test.js
 ```
 
-Before the load test, the API was started with EF Core's per-statement SQL log turned off. Printing 101 statements per request to the console makes every request wait for the console, so the test would measure the logging instead of the endpoint:
-
-```powershell
-${env:Serilog__MinimumLevel__Override__Microsoft.EntityFrameworkCore.Database.Command} = "Warning"
-dotnet run
-```
-
 ## 5. Baseline results
 
-Mixed traffic (95% `count=25`, 5% `count=200`), 5 virtual users, 1 minute:
+Measured without the AuthorId index (only `PK_Quotes`), so both problems are present: N+1 and missing index.
 
 | Metric | Result |
 |---|---:|
 | Virtual users | 5 |
 | Test duration | 1 minute |
-| Total requests | 997 |
-| Successful requests | 997 |
-| Failed requests | 0 |
-| Average response time | 302.71 ms |
-| Minimum response time | 158.39 ms |
-| P50 | 220.64 ms |
-| P95 | 397.35 ms |
-| P99 | 1.94 s |
-| Maximum response time | 2.35 s |
+| Total requests | 707 |
+| Average response time | 429.02 ms |
+| Minimum response time | 163.10 ms |
+| P50 | 319.18 ms |
+| P95 | 1.24 s |
+| P99 | 2.69 s |
+| Maximum response time | 3.28 s |
 
-**Reading it:**
-- **P50 (220.64 ms):** the typical request, which asks for 25 authors and runs 26 queries.
-- **P99 (1.94 s):** the slow tail. These are the requests for all 200 authors, which run 201 queries each. Because of the N+1, the time grows with the number of authors.
+- **P50 (319.18 ms):** a typical request, which asks for 25 authors and runs 26 queries. Each query scans the whole Quotes table.
+- **P99 (2.69 s):** the slow requests, which ask for all 200 authors and run 201 queries, so 200 full scans. Because of the N+1, the time grows with the number of authors.
 
-Measured after restarting SQL Server and freeing memory, with the `IX_Quotes_AuthorId` index still in place, so these numbers show the cost of the N+1 alone.
+An earlier run with the same traffic gave P50 220.64 ms and P99 1.94 s.
 
-**Uniform run, for comparison:** with every request at the default 100 authors (101 queries, 10,000 rows, about 1.4 MB of JSON), all requests did the same work. The result was P50 1.24 s, P95 1.53 s and P99 1.68 s, so P50 and P99 were close.
-
-**Notes on earlier runs:**
-- **About 40 s per request:** a `Console.WriteLine(query.ToQueryString())` inside the loop, plus the Debug SQL log, made every request wait for the console. I removed the `Console.WriteLine`.
-- **Failed run with P50 ≈ 24 ms:** all requests failed. SQL Server had run out of memory (error 701, "insufficient system memory"), and the fast errors were counted as response times.
-- **Run with P50 8.62 s / P99 15.09 s:** SQL Server was starved of memory (paged out to disk), so every query waited. After restarting SQL Server and freeing memory, the same test gave P50 1.24 s.
-- **Before measuring:** close memory-heavy apps first, and treat a run with failed requests as invalid.
+For comparison, when every request asked for 100 authors (101 queries), all requests did the same work. That run gave P50 1.24 s and P99 1.68 s, which were close together.
 
 ## 6. Offending SQL
 
@@ -163,7 +153,7 @@ FROM dbo.Quotes
 WHERE AuthorId = @authorId;
 ```
 
-As EF Core logs it (one request = 1 authors query + 100 of these):
+As EF Core logs it (one request = 1 authors query + 1 of these per author):
 
 ```sql
 SELECT TOP(@p) [a].[Id], [a].[Name]
@@ -192,14 +182,22 @@ WHERE AuthorId = 50;
 
 SET STATISTICS XML OFF;
 ```
-![plan](https://raw.githubusercontent.com/thinkbridge-rnd/ThinkSchool_OmKadu/main/day-11/Piece-1/QuotesApi/Plan.png)
 
-Without the AuthorId index, SQL Server may perform a Clustered Index Scan instead of an Index Seek.
+Result, without the AuthorId index:
+
+| Item | Value |
+|---|---|
+| Operator | Clustered Index Scan on `PK_Quotes` |
+| Rows read | 20,000 (the whole table) |
+| Rows returned | 100 |
+| Logical reads | 265 pages |
+
+SQL Server reads the whole Quotes table to find one author's 100 quotes. Because of the N+1, this full scan runs once for every author in the request: 25 times for a typical request and 200 times for the largest.
 
 ## 8. Two biggest problems
 
-- N+1 query problem: one query per author, so 101 database queries for 100 authors, causing unnecessary database round trips. The cost grows with the number of authors. A request for 25 authors takes about 220 ms (P50), and one for 200 authors about 2 s (P99).
-- Missing index on AuthorId: Without a suitable index, SQL Server may repeatedly scan the Quotes table to find matching records. That scan would then run 100 times per request, because of the N+1.
+- N+1 query problem: one query per author, so 101 database queries for 100 authors, causing unnecessary database round trips. The cost grows with the number of authors. A request for 25 authors takes about 319 ms (P50), and one for 200 authors about 2.7 s (P99).
+- Missing index on AuthorId: without an index on AuthorId, each of those queries scans the whole Quotes table (20,000 rows, 265 pages) to return 100 rows.
 
 ## Conclusion
 
