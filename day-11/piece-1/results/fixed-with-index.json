@@ -1,0 +1,16 @@
+{
+  "label": "fixed-with-index",
+  "url": "http://localhost:5236/api/authors/latest-quotes/fixed",
+  "vus": 10,
+  "duration": "30s",
+  "requests": 19457,
+  "requestsPerSecond": 648.3976034755365,
+  "failedRate": 0,
+  "p50": 14.7656,
+  "p90": 19.227539999999998,
+  "p95": 21.3516,
+  "p99": 27.561235999999976,
+  "avg": 15.337603073444017,
+  "min": 1.9412,
+  "max": 76.6128
+}

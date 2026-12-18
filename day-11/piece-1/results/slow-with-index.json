@@ -1,0 +1,16 @@
+{
+  "label": "slow-with-index",
+  "url": "http://localhost:5236/api/authors/latest-quotes/slow",
+  "vus": 10,
+  "duration": "30s",
+  "requests": 2626,
+  "requestsPerSecond": 87.31272579886331,
+  "failedRate": 0,
+  "p50": 106.92945,
+  "p90": 136.27035,
+  "p95": 153.44295,
+  "p99": 229.738625,
+  "avg": 114.1810148895656,
+  "min": 77.4837,
+  "max": 385.6325
+}
