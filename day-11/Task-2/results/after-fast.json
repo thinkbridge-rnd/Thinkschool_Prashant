@@ -1,0 +1,12 @@
+{
+  "note": "AFTER, measured 2026-12-18 16:26: /fast-quotes (1 query), covering index IX_Quotes_AuthorId_Covering",
+  "endpoint": "/api/quotes/fast-quotes",
+  "requests": 9229,
+  "failed": 0,
+  "p50": 18.386,
+  "p95": 116.95178000000006,
+  "p99": 183.27844399999853,
+  "avg": 32.274254512948346,
+  "min": 7.2459,
+  "max": 10017.038
+}
