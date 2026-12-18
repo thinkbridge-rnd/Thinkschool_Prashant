@@ -3,7 +3,7 @@
     CHANGED: it now touches row 1 first, then row 2 - the SAME order as Session A.
     B simply waits for A at its first UPDATE, then finishes. Nobody waits in a circle.
 */
-UUSE DeadlockDay9;
+USE DeadlockDay9;
 GO
 
 BEGIN TRAN;
