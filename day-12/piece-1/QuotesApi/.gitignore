@@ -1,0 +1,46 @@
+
+# Build output
+bin/
+obj/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Rider / IntelliJ
+.idea/
+*.iml
+
+# SQLite database files
+*.db
+*.db-shm
+*.db-wal
+
+# Visual Studio Code
+.vscode/
+
+# NuGet packages
+*.nupkg
+.nuget/
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Test results
+TestResults/
+
+# Publish output
+publish/
+.azure
