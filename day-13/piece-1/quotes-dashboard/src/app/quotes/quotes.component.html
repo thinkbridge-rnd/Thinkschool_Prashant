@@ -1,0 +1,150 @@
+<header class="hero">
+  <div class="hero__inner">
+    <div class="hero__text">
+      <p class="eyebrow">Angular 21 · signals · zoneless</p>
+      <h1>Quotes Dashboard</h1>
+      <p class="hero__subtitle">
+        Live from your Quotes API
+        <span class="source-badge" [class.source-badge--error]="status() === 'error'">
+          <span class="source-badge__dot" aria-hidden="true"></span>
+          @switch (status()) {
+            @case ('error') { Offline }
+            @default { {{ sourceLabel() }} }
+          }
+        </span>
+      </p>
+    </div>
+
+    <button type="button" class="btn btn--light" (click)="loadQuotes()" [disabled]="isLoading()">
+      <svg class="btn__icon" [class.btn__icon--spin]="isLoading()" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" />
+      </svg>
+      @if (isLoading()) {
+        Loading…
+      } @else {
+        Refresh
+      }
+    </button>
+  </div>
+</header>
+
+<main class="content">
+  @if (status() === 'loaded') {
+    <section class="stats counts" aria-live="polite">
+      <div class="stat">
+        <span class="stat__label">{{ totalIsExact() ? 'Total quotes' : 'Quotes loaded' }}</span>
+        <strong class="stat__value">{{ totalCount() }}</strong>
+        <span class="stat__hint">{{ totalIsExact() ? 'across all pages' : 'this API sends no total' }}</span>
+      </div>
+      <div class="stat">
+        <span class="stat__label">Showing</span>
+        <strong class="stat__value">{{ filteredQuotes().length }}</strong>
+        <span class="stat__hint">of {{ quotes().length }} on this page</span>
+      </div>
+      <div class="stat">
+        <span class="stat__label">Authors</span>
+        <strong class="stat__value">{{ authors().length }}</strong>
+        <span class="stat__hint">on this page</span>
+      </div>
+    </section>
+  }
+
+  <div class="search">
+    <svg class="search__icon" viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.5-3.5" />
+    </svg>
+    <label class="visually-hidden" for="quote-search">Search quotes by author or text</label>
+    <input
+      id="quote-search"
+      type="search"
+      placeholder="Search by author or text…"
+      autocomplete="off"
+      [value]="searchTerm()"
+      (input)="onSearch($event)"
+    />
+    @if (searchTerm()) {
+      <button type="button" class="search__clear" (click)="clearSearch()" aria-label="Clear search">×</button>
+    }
+  </div>
+
+  @if (status() === 'loaded' && authors().length > 1) {
+    <div class="chips" role="group" aria-label="Filter by author">
+      @for (author of authors(); track author.name) {
+        <button
+          type="button"
+          class="chip"
+          [class.chip--active]="searchTerm() === author.name"
+          [attr.aria-pressed]="searchTerm() === author.name"
+          (click)="toggleAuthor(author.name)"
+        >
+          {{ author.name }} <span class="chip__count">{{ author.count }}</span>
+        </button>
+      }
+    </div>
+  }
+
+  @switch (status()) {
+    @case ('loading') {
+      <p class="visually-hidden" role="status">Loading quotes…</p>
+      <ul class="quote-grid" aria-hidden="true">
+        @for (n of skeletons; track n) {
+          <li class="skeleton">
+            <span class="skeleton__line"></span>
+            <span class="skeleton__line"></span>
+            <span class="skeleton__line skeleton__line--short"></span>
+          </li>
+        }
+      </ul>
+    }
+    @case ('error') {
+      <div class="state state--error" role="alert">
+        <div class="state__icon" aria-hidden="true">!</div>
+        <div>
+          <h2>Couldn’t load quotes</h2>
+          <p>{{ errorMessage() }}</p>
+          <button type="button" class="btn" (click)="loadQuotes()">Try again</button>
+        </div>
+      </div>
+    }
+    @case ('loaded') {
+      @if (quotes().length === 0) {
+        <div class="state state--empty">
+          <div class="state__icon" aria-hidden="true">“</div>
+          <div>
+            <h2>No quotes yet</h2>
+            <p>The API is up but has no quotes. Add one through the API and press Refresh.</p>
+          </div>
+        </div>
+      } @else {
+        <ul class="quote-grid">
+          @for (quote of filteredQuotes(); track quote.id) {
+            <li class="quote-card" [style.--hue]="avatarHue(quote.author)">
+              <span class="quote-card__mark" aria-hidden="true">“</span>
+              <blockquote>{{ quote.text }}</blockquote>
+              <footer class="quote-card__footer">
+                <span class="avatar" aria-hidden="true">{{ initials(quote.author) }}</span>
+                <span class="quote-card__meta">
+                  <span class="quote-card__author">{{ quote.author }}</span>
+                  @if (quote.createdAt) {
+                    <span class="quote-card__date">{{ quote.createdAt | date: 'mediumDate' }}</span>
+                  }
+                </span>
+                <span class="quote-card__id">#{{ quote.id }}</span>
+              </footer>
+            </li>
+          } @empty {
+            <li class="state state--empty state--inline">
+              <div class="state__icon" aria-hidden="true">?</div>
+              <div>
+                <h2>No quotes match “{{ searchTerm() }}”</h2>
+                <p>Try another author or word.</p>
+                <button type="button" class="btn" (click)="clearSearch()">Clear search</button>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    }
+  }
+</main>
