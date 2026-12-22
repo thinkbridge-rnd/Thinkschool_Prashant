@@ -1,0 +1,106 @@
+<section class="panel create-panel" [attr.aria-labelledby]="ids.heading">
+  <div class="panel__head">
+    <h2 [id]="ids.heading">Add a quote</h2>
+    <span class="endpoint"><code>POST /api/quotes</code></span>
+  </div>
+
+  <!-- Angular adds novalidate: the browser's own bubbles stay out, our messages speak instead. -->
+  <!-- No aria-busy here: the status/alert regions live inside this form, and screen readers
+       hold back live-region updates inside a busy subtree, so "Saving…" would never be read. -->
+  <form class="create-form" [formGroup]="form" (ngSubmit)="submit()">
+    <p class="create-form__intro">Both fields are required.</p>
+
+    <!-- ---------- author ---------- -->
+    <div class="field" [class.field--invalid]="errorFor('author')">
+      <label class="field__label" [for]="ids.field('author')">Author</label>
+      <input
+        #authorInput
+        type="text"
+        formControlName="author"
+        autocomplete="off"
+        aria-required="true"
+        [id]="ids.field('author')"
+        [readonly]="submitting()"
+        [attr.aria-invalid]="errorFor('author') ? 'true' : 'false'"
+        [attr.aria-describedby]="describedBy('author')"
+      />
+      <p class="field__hint" [id]="ids.hint('author')">
+        Up to {{ maxLength.author }} characters.
+        <span class="field__count" [class.field__count--over]="length('author') > maxLength.author">
+          {{ length('author') }} of {{ maxLength.author }} used.
+        </span>
+      </p>
+      @if (errorFor('author'); as message) {
+        <p class="field__error" [id]="ids.error('author')">
+          <span aria-hidden="true">⚠</span> {{ message }}
+        </p>
+      }
+    </div>
+
+    <!-- ---------- text ---------- -->
+    <div class="field" [class.field--invalid]="errorFor('text')">
+      <label class="field__label" [for]="ids.field('text')">Quote text</label>
+      <textarea
+        #textInput
+        rows="4"
+        formControlName="text"
+        aria-required="true"
+        [id]="ids.field('text')"
+        [readonly]="submitting()"
+        [attr.aria-invalid]="errorFor('text') ? 'true' : 'false'"
+        [attr.aria-describedby]="describedBy('text')"
+      ></textarea>
+      <p class="field__hint" [id]="ids.hint('text')">
+        Up to {{ maxLength.text }} characters.
+        <span class="field__count" [class.field__count--over]="length('text') > maxLength.text">
+          {{ length('text') }} of {{ maxLength.text }} used.
+        </span>
+      </p>
+      @if (errorFor('text'); as message) {
+        <p class="field__error" [id]="ids.error('text')">
+          <span aria-hidden="true">⚠</span> {{ message }}
+        </p>
+      }
+    </div>
+
+    <!-- Server/request errors. Always in the DOM so a new message is announced (role=alert). -->
+    <div class="create-alert" role="alert" [id]="ids.serverError">
+      @if (serverError(); as message) {
+        <div class="create-alert__box">
+          <strong>Couldn’t save the quote.</strong>
+          <span>{{ message }}</span>
+        </div>
+      }
+    </div>
+
+    <div class="create-form__actions">
+      <!-- aria-disabled, not disabled: a disabled button drops keyboard focus to <body> mid-submit.
+           submit() ignores presses while a request is in flight. -->
+      <button
+        type="submit"
+        class="btn"
+        [class.btn--busy]="submitting()"
+        [attr.aria-disabled]="submitting() ? 'true' : null"
+        [attr.aria-describedby]="serverError() ? ids.serverError : null"
+      >
+        @if (submitting()) {
+          <svg class="btn__icon btn__icon--spin" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+          </svg>
+          Saving…
+        } @else {
+          Add quote
+        }
+      </button>
+
+      <!-- Progress and success. Polite: it waits for the screen reader to finish speaking. -->
+      <p class="create-status" role="status">
+        @if (submitting()) {
+          Saving your quote…
+        } @else if (createdQuote(); as quote) {
+          <span class="create-status__ok">Quote #{{ quote.id }} by {{ quote.author }} was added.</span>
+        }
+      </p>
+    </div>
+  </form>
+</section>
