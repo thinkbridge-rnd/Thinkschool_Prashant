@@ -1,0 +1,221 @@
+<header class="hero">
+  <div class="hero__inner">
+    <div class="hero__text">
+      <p class="eyebrow">Angular 21 · signals · list + detail</p>
+      <h1>Quotes Dashboard</h1>
+      <p class="hero__subtitle">
+        Live from your Quotes API
+        <span class="source-badge" [class.source-badge--error]="list().status === 'error'">
+          <span class="source-badge__dot" aria-hidden="true"></span>
+          {{ sourceLabel() }}
+        </span>
+      </p>
+    </div>
+
+    <div class="hero__actions">
+      @if (auth.email(); as email) {
+        <span class="hero__user">Signed in as <strong>{{ email }}</strong></span>
+      }
+      <button type="button" class="btn btn--light" (click)="refresh()" [disabled]="listLoading()">
+        <svg class="btn__icon" [class.btn__icon--spin]="listLoading()" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" />
+        </svg>
+        @if (listLoading()) {
+          Loading…
+        } @else {
+          Refresh
+        }
+      </button>
+      <button type="button" class="btn btn--light sign-out" (click)="auth.signOut()">Sign out</button>
+    </div>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ================= LIST: GET /api/quotes?page&size ================= -->
+  <section class="panel list-panel" aria-labelledby="list-heading">
+    <div class="panel__head">
+      <h2 id="list-heading">Quotes</h2>
+      @if (listPage(); as data) {
+        <span class="counts">
+          @if (data.totalCount !== null) {
+            {{ data.totalCount }} total
+          } @else {
+            {{ data.items.length }} on this page
+          }
+        </span>
+      }
+    </div>
+
+    <div class="search">
+      <svg class="search__icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+      <label class="visually-hidden" for="quote-search">Search this page by author or text</label>
+      <input
+        id="quote-search"
+        type="search"
+        placeholder="Search this page…"
+        autocomplete="off"
+        [value]="searchTerm()"
+        (input)="onSearch($event)"
+      />
+      @if (searchTerm()) {
+        <button type="button" class="search__clear" (click)="clearSearch()" aria-label="Clear search">×</button>
+      }
+    </div>
+
+    @switch (list().status) {
+      @case ('loading') {
+        <p class="visually-hidden" role="status">Loading quotes…</p>
+        <ul class="quote-list" aria-hidden="true">
+          @for (n of skeletons; track n) {
+            <li class="skeleton"><span class="skeleton__line"></span><span class="skeleton__line skeleton__line--short"></span></li>
+          }
+        </ul>
+      }
+      @case ('error') {
+        <div class="state state--error" role="alert">
+          <div class="state__icon" aria-hidden="true">!</div>
+          <div>
+            <h3>Couldn’t load quotes</h3>
+            <p>{{ listError() }}</p>
+            <button type="button" class="btn" (click)="refresh()">Try again</button>
+          </div>
+        </div>
+      }
+      @case ('loaded') {
+        @if (quotes().length === 0) {
+          <div class="state state--empty">
+            <div class="state__icon" aria-hidden="true">“</div>
+            <div>
+              <h3>No quotes {{ page() > 1 ? 'on this page' : 'yet' }}</h3>
+              <p>The API answered with an empty list.</p>
+              @if (page() > 1) {
+                <button type="button" class="btn" (click)="loadPage(1)">Back to page 1</button>
+              }
+            </div>
+          </div>
+        } @else {
+          <ul class="quote-list">
+            @for (quote of filteredQuotes(); track quote.id) {
+              <li>
+                <button
+                  type="button"
+                  class="quote-row"
+                  [class.quote-row--active]="selectedId() === quote.id"
+                  [attr.aria-pressed]="selectedId() === quote.id"
+                  [style.--hue]="avatarHue(quote.author)"
+                  (click)="select(quote.id)"
+                >
+                  <span class="avatar" aria-hidden="true">{{ initials(quote.author) }}</span>
+                  <span class="quote-row__body">
+                    <span class="quote-row__text">{{ quote.text }}</span>
+                    <span class="quote-row__author">{{ quote.author }}</span>
+                  </span>
+                  <span class="quote-row__id">#{{ quote.id }}</span>
+                </button>
+              </li>
+            } @empty {
+              <li class="state state--empty state--inline">
+                <div>
+                  <h3>No quotes on this page match “{{ searchTerm() }}”</h3>
+                  <button type="button" class="btn" (click)="clearSearch()">Clear search</button>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      }
+    }
+
+    <nav class="pager" aria-label="Pages">
+      <button type="button" class="btn btn--ghost" (click)="previousPage()" [disabled]="!canGoBack()">‹ Previous</button>
+      <span class="pager__label">{{ pageLabel() }}</span>
+      <button type="button" class="btn btn--ghost" (click)="nextPage()" [disabled]="!canGoForward()">Next ›</button>
+    </nav>
+  </section>
+
+  <!-- ================= DETAIL: GET /api/quotes/{id} ================= -->
+  <section class="panel detail-panel" aria-labelledby="detail-heading" aria-live="polite">
+    <div class="panel__head">
+      <h2 id="detail-heading">Detail</h2>
+      <form class="open-by-id" (submit)="$event.preventDefault(); openById(idInput.value)">
+        <label class="visually-hidden" for="open-id">Open quote by id</label>
+        <input id="open-id" #idInput type="text" inputmode="numeric" placeholder="Quote #" autocomplete="off" />
+        <button type="submit" class="btn btn--ghost">Open</button>
+      </form>
+    </div>
+
+    @switch (detail().status) {
+      @case ('idle') {
+        <div class="state state--empty detail-empty">
+          <div class="state__icon" aria-hidden="true">→</div>
+          <div>
+            <h3>Pick a quote</h3>
+            <p>Select a quote from the list, or open one by its id.</p>
+          </div>
+        </div>
+      }
+      @case ('loading') {
+        <p class="visually-hidden" role="status">Loading quote #{{ selectedId() }}…</p>
+        <div class="detail skeleton skeleton--detail" aria-hidden="true">
+          <span class="skeleton__line"></span>
+          <span class="skeleton__line"></span>
+          <span class="skeleton__line skeleton__line--short"></span>
+        </div>
+      }
+      @case ('error') {
+        @if (detailError(); as failure) {
+          <div class="state" [class.state--error]="!failure.notFound" [class.state--empty]="failure.notFound" role="alert">
+            <div class="state__icon" aria-hidden="true">{{ failure.notFound ? '?' : '!' }}</div>
+            <div>
+              <h3>{{ failure.notFound ? 'Quote not found' : 'Couldn’t load this quote' }}</h3>
+              <p>{{ failure.message }}</p>
+              @if (selectedId() !== null) {
+                <div class="state__actions">
+                  @if (failure.notFound) {
+                    <button type="button" class="btn" (click)="refresh()">Refresh the list</button>
+                  } @else {
+                    <button type="button" class="btn" (click)="retryDetail()">Try again</button>
+                  }
+                  <button type="button" class="btn btn--ghost" (click)="closeDetail()">Close</button>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      }
+      @case ('loaded') {
+        @if (detailQuote(); as quote) {
+          <article class="detail" [style.--hue]="avatarHue(quote.author)">
+            <span class="detail__mark" aria-hidden="true">“</span>
+            <blockquote class="detail__text">{{ quote.text }}</blockquote>
+            <footer class="detail__footer">
+              <span class="avatar avatar--lg" aria-hidden="true">{{ initials(quote.author) }}</span>
+              <span class="detail__meta">
+                <strong>{{ quote.author }}</strong>
+                @if (quote.createdAt) {
+                  <span>{{ quote.createdAt | date: 'medium' }}</span>
+                }
+              </span>
+              <span class="quote-row__id">#{{ quote.id }}</span>
+            </footer>
+            <p class="detail__source">
+              @if (detailFromCreate()) {
+                Just created: returned by <code>POST /api/quotes</code> (201)
+              } @else {
+                Fetched from <code>GET /api/quotes/{{ quote.id }}</code>
+              }
+            </p>
+            <button type="button" class="btn btn--ghost" (click)="closeDetail()">Close</button>
+          </article>
+        }
+      }
+    }
+  </section>
+
+  <!-- ================= CREATE: POST /api/quotes ================= -->
+  <app-create-quote class="create-slot" (created)="onQuoteCreated($event)" />
+</main>

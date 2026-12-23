@@ -1,0 +1,6 @@
+{
+  "type": "https://www.rfc-editor.org/rfc/rfc9110#section-15.6.1",
+  "title": "An unexpected error occurred.",
+  "status": 500,
+  "instance": "/api/quotes"
+}
