@@ -1,6 +1,8 @@
--- Day 11 Task 2: the same data as Task 1. 200 authors x 100 quotes = 20,000 quotes.
--- Seeds an EMPTY database only (the one the API's migrations just created); it never deletes.
--- Run:  sqlcmd -S "localhost\SQLEXPRESS" -d QuotesDay11Task2 -E -i ..\sql\01-seed.sql
+
+
+USE QuotesDay11Task2;
+GO
+
 SET NOCOUNT ON;
 SET QUOTED_IDENTIFIER ON;
 
@@ -36,3 +38,17 @@ FROM @NewAuthors a
 CROSS JOIN Tally t;
 
 SELECT (SELECT COUNT(*) FROM dbo.Authors) AS Authors, (SELECT COUNT(*) FROM dbo.Quotes) AS Quotes;
+GO
+
+-- Check: select from USE to the end to run only this part.
+USE QuotesDay11Task2;
+SELECT TOP 10
+    q.Id,
+    a.Name AS AuthorName,
+    q.[Text]
+FROM dbo.Quotes q
+INNER JOIN dbo.Authors a
+    ON q.AuthorId = a.Id;
+
+
+--------------------------------------------------------------------------

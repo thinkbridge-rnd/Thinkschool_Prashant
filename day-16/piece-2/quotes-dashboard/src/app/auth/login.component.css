@@ -1,0 +1,112 @@
+:host {
+  --brand: #4f46e5;
+  --brand-dark: #3730a3;
+  --error: #b42318;
+  display: block;
+}
+
+.login {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 1.25rem;
+  background: linear-gradient(135deg, #312e81 0%, #4f46e5 55%, #7c3aed 100%);
+}
+
+.card {
+  width: 100%;
+  max-width: 25rem;
+  padding: 2rem;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 20px 50px rgb(0 0 0 / 25%);
+}
+
+.card__app {
+  margin: 0 0 0.25rem;
+  font-weight: 600;
+  color: var(--brand-dark);
+}
+
+h1 {
+  margin: 0 0 1.25rem;
+  font-size: 1.7rem;
+}
+
+.field {
+  margin-bottom: 1.1rem;
+}
+
+.field label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+
+.field input {
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  font: inherit;
+  border: 1.5px solid #8a93a3;
+  border-radius: 10px;
+}
+
+.field input[readonly] {
+  background: #f5f6fb;
+}
+
+.field--invalid input {
+  border: 2px solid var(--error);
+}
+
+.field__error {
+  margin: 0.35rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--error);
+}
+
+.notice,
+.server-error {
+  margin: 0 0 1rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 8px;
+}
+
+.notice {
+  background: #eef2ff;
+  color: var(--brand-dark);
+}
+
+.server-error {
+  border-left: 4px solid var(--error);
+  background: #fef3f2;
+  color: #7a271a;
+}
+
+button {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: var(--brand);
+  border: 0;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--brand-dark);
+}
+
+button[aria-disabled='true'] {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid #6366f1;
+  outline-offset: 2px;
+}
