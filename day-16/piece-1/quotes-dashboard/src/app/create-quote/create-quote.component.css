@@ -1,0 +1,195 @@
+/* Colours come from the parent's custom properties (--ink, --muted, --brand...); fallbacks for standalone use. */
+:host {
+  display: block;
+  --error: #b42318;
+  --error-bg: #fef3f2;
+  --ok: #067647;
+}
+
+.panel {
+  padding: 1.25rem;
+  border-radius: 18px;
+  background: var(--surface, #fff);
+  box-shadow: 0 10px 30px rgb(30 27 75 / 10%);
+}
+
+.panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.panel__head h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.endpoint code {
+  font-size: 0.8rem;
+  color: var(--brand-dark, #3730a3);
+  background: #eef2ff;
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+}
+
+.create-form__intro {
+  margin: 0 0 1rem;
+  color: var(--muted, #5f6b7d);
+  font-size: 0.9rem;
+}
+
+/* ---------- Fields ---------- */
+.field {
+  margin-bottom: 1.1rem;
+}
+
+.field__label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 0.35rem;
+}
+
+.field input,
+.field textarea {
+  display: block;
+  width: 100%;
+  font: inherit;
+  color: var(--ink, #1d2433);
+  padding: 0.6rem 0.75rem;
+  border: 1.5px solid #c3cad6;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.field textarea {
+  resize: vertical;
+  min-height: 6rem;
+}
+
+.field input[readonly],
+.field textarea[readonly] {
+  background: #f5f6fb;
+}
+
+/* Error is shown by border AND icon + text, never by colour alone. */
+.field--invalid input,
+.field--invalid textarea {
+  border-color: var(--error);
+  border-width: 2px;
+}
+
+.field__hint {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.3rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted, #5f6b7d);
+}
+
+.field__count--over {
+  color: var(--error);
+  font-weight: 700;
+}
+
+.field__error {
+  margin: 0.35rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--error);
+}
+
+/* ---------- Server error / status ---------- */
+.create-alert__box {
+  display: grid;
+  gap: 0.2rem;
+  margin-bottom: 1rem;
+  padding: 0.75rem 0.9rem;
+  border-left: 4px solid var(--error);
+  border-radius: 8px;
+  background: var(--error-bg);
+  color: #7a271a;
+}
+
+.create-form__actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.create-status {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted, #5f6b7d);
+}
+
+.create-status__ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+/* ---------- Button (mirrors the dashboard's .btn) ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font: inherit;
+  font-weight: 600;
+  padding: 0.6rem 1.1rem;
+  border: 0;
+  border-radius: 10px;
+  background: var(--brand, #4f46e5);
+  color: #fff;
+  cursor: pointer;
+}
+
+.btn:hover:not([aria-disabled='true']) {
+  background: var(--brand-dark, #3730a3);
+}
+
+.btn[aria-disabled='true'] {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+.btn__icon {
+  width: 1.1rem;
+  height: 1.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.btn__icon--spin {
+  animation: spin 0.9s linear infinite;
+}
+
+/* ---------- Focus: visible on every interactive element ---------- */
+.btn:focus-visible,
+.field input:focus-visible,
+.field textarea:focus-visible {
+  outline: 3px solid #6366f1;
+  outline-offset: 2px;
+}
+
+.field--invalid input:focus-visible,
+.field--invalid textarea:focus-visible {
+  outline-color: var(--error);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn__icon--spin {
+    animation: none;
+  }
+}

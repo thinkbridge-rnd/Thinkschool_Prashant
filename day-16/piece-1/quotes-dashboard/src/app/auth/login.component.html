@@ -1,0 +1,56 @@
+<main class="login">
+  <section class="card" aria-labelledby="login-heading">
+    <p class="card__app">Quotes Dashboard</p>
+    <h1 id="login-heading">Sign in</h1>
+
+    @if (reason() === 'expired' && !serverError()) {
+      <p class="notice" role="status">Your session has ended. Please sign in again.</p>
+    }
+
+    <form [formRoot]="loginForm">
+      <div class="field" [class.field--invalid]="errorFor('email')">
+        <label for="login-email">Email</label>
+        <input
+          id="login-email"
+          type="email"
+          autocomplete="username"
+          aria-required="true"
+          [formField]="loginForm.email"
+          [attr.aria-invalid]="errorFor('email') ? 'true' : 'false'"
+          [attr.aria-describedby]="errorFor('email') ? 'login-email-error' : null"
+        />
+        @if (errorFor('email'); as message) {
+          <p class="field__error" id="login-email-error"><span aria-hidden="true">⚠</span> {{ message }}</p>
+        }
+      </div>
+
+      <div class="field" [class.field--invalid]="errorFor('password')">
+        <label for="login-password">Password</label>
+        <input
+          id="login-password"
+          type="password"
+          autocomplete="current-password"
+          aria-required="true"
+          [formField]="loginForm.password"
+          [attr.aria-invalid]="errorFor('password') ? 'true' : 'false'"
+          [attr.aria-describedby]="errorFor('password') ? 'login-password-error' : null"
+        />
+        @if (errorFor('password'); as message) {
+          <p class="field__error" id="login-password-error"><span aria-hidden="true">⚠</span> {{ message }}</p>
+        }
+      </div>
+
+      <!-- Always in the DOM, so a new message is announced. -->
+      <div role="alert">
+        @if (serverError(); as message) {
+          <p class="server-error">{{ message }}</p>
+        }
+      </div>
+
+      <!-- aria-disabled, not disabled: a disabled button would drop keyboard focus mid-request. -->
+      <button type="submit" [attr.aria-disabled]="submitting() ? 'true' : null">
+        {{ submitting() ? 'Signing in…' : 'Sign in' }}
+      </button>
+    </form>
+  </section>
+</main>

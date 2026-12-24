@@ -1,0 +1,18 @@
+{
+  "page": 1,
+  "size": 2,
+  "totalCount": 3,
+  "totalPages": 2,
+  "items": [
+    {
+      "id": 1,
+      "author": "Seneca",
+      "text": "Begin at once to live."
+    },
+    {
+      "id": 2,
+      "author": "Ada Lovelace",
+      "text": "The more I study, the more insatiable I feel."
+    }
+  ]
+}
