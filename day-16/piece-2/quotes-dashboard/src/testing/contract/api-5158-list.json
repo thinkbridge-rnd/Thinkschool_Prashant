@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "author": "LoadTest Author 1",
+    "text": "Sample quote 1 by author 1",
+    "createdAt": "2026-12-18T09:18:32.5533333",
+    "ownerId": "1"
+  },
+  {
+    "id": 2,
+    "author": "LoadTest Author 2",
+    "text": "Sample quote 1 by author 2",
+    "createdAt": "2026-12-18T09:18:32.5533333",
+    "ownerId": "1"
+  }
+]

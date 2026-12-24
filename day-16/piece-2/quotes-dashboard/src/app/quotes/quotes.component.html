@@ -1,0 +1,230 @@
+<header class="hero">
+  <div class="hero__inner">
+    <div class="hero__text">
+      <p class="eyebrow">Angular 21 · signals · store</p>
+      <h1>Quotes Dashboard</h1>
+      <p class="hero__subtitle">
+        Live from your Quotes API
+        <span class="source-badge" [class.source-badge--error]="store.error()">
+          <span class="source-badge__dot" aria-hidden="true"></span>
+          {{ sourceLabel() }}
+        </span>
+      </p>
+    </div>
+
+    <div class="hero__actions">
+      @if (auth.email(); as email) {
+        <span class="hero__user"
+          >Signed in as <strong>{{ email }}</strong></span
+        >
+      }
+      <button type="button" class="btn btn--light" (click)="store.refresh()" [disabled]="store.loading()">
+        <svg
+          class="btn__icon"
+          [class.btn__icon--spin]="store.loading()"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" />
+        </svg>
+        @if (store.loading()) {
+          Loading…
+        } @else {
+          Refresh
+        }
+      </button>
+      <button type="button" class="btn btn--light sign-out" (click)="auth.signOut()">
+        Sign out
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ================= CREATE: POST /api/quotes ================= -->
+  <div>
+    <app-create-quote (created)="created.set($event)" />
+    @if (created(); as quote) {
+      @if (!store.isDeleted(quote.id)) {
+        <p class="created">
+          <a [routerLink]="['/quotes', quote.id]">View quote #{{ quote.id }} ›</a>
+        </p>
+      }
+    }
+  </div>
+
+  <!-- ================= LIST: GET /api/quotes?page&size=20 ================= -->
+  <section class="panel list-panel" #listPanel aria-labelledby="list-heading">
+    <div class="panel__head">
+      <h2 id="list-heading">Quotes</h2>
+      @if (store.data() && searchedId() === null) {
+        <span class="counts">
+          {{ store.totalCount() === null ? store.quotes().length + ' on this page' : store.totalCount() + ' quotes' }}
+        </span>
+      }
+    </div>
+
+    <div class="search">
+      <svg class="search__icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </svg>
+      <label class="visually-hidden" for="quote-search">Search by author name or quote id</label>
+      <input
+        id="quote-search"
+        type="search"
+        placeholder="Search by name or quote # (e.g. 22123)"
+        autocomplete="off"
+        [value]="searchTerm()"
+        (input)="onSearch($event)"
+      />
+      @if (searchTerm()) {
+        <button
+          type="button"
+          class="search__clear"
+          (click)="clearSearch()"
+          aria-label="Clear search"
+        >
+          ×
+        </button>
+      }
+    </div>
+
+    @if (store.deleteError(); as message) {
+      <p class="delete-error" role="alert">
+        {{ message }}
+        <button type="button" class="btn btn--ghost" (click)="store.dismissDeleteError()">Dismiss</button>
+      </p>
+    }
+
+    @switch (results().status) {
+      @case ('loading') {
+        <p class="visually-hidden" role="status">
+          {{
+            searchedId() === null ? 'Loading quotes…' : 'Searching for quote #' + searchedId() + '…'
+          }}
+        </p>
+        <ul class="quote-list" aria-hidden="true">
+          @for (n of skeletons; track n) {
+            <li class="skeleton">
+              <span class="skeleton__line"></span
+              ><span class="skeleton__line skeleton__line--short"></span>
+            </li>
+          }
+        </ul>
+      }
+      @case ('error') {
+        @if (failure(); as failure) {
+          <div class="state" [class.state--error]="!failure.notFound" role="alert">
+            <div class="state__icon" aria-hidden="true">{{ failure.notFound ? '?' : '!' }}</div>
+            <div>
+              @if (failure.notFound) {
+                <h3>No quote #{{ searchedId() }}</h3>
+                <p>There is no quote with this id.</p>
+              } @else {
+                <h3>{{ searchedId() === null ? 'Couldn’t load quotes' : 'Couldn’t search' }}</h3>
+                <p>{{ failure.message }}</p>
+              }
+              @if (searchedId() === null) {
+                <button type="button" class="btn" (click)="store.refresh()">Try again</button>
+              } @else {
+                <button type="button" class="btn" (click)="clearSearch()">Clear search</button>
+              }
+            </div>
+          </div>
+        }
+      }
+      @case ('loaded') {
+        @if (searchedId() === null && store.isEmpty()) {
+          <div class="state state--empty">
+            <div class="state__icon" aria-hidden="true">“</div>
+            <div>
+              <h3>No quotes {{ store.page() > 1 ? 'on this page' : 'yet' }}</h3>
+              <p>The API answered with an empty list.</p>
+              @if (store.page() > 1) {
+                <button type="button" class="btn" (click)="store.loadPage(1)">Back to page 1</button>
+              }
+            </div>
+          </div>
+        } @else {
+          <ul class="quote-list">
+            @for (quote of shownQuotes(); track quote.id) {
+              <li class="quote-item" [style.view-transition-name]="transitionName(quote.id)">
+                <article class="quote-row" [style.--hue]="avatarHue(quote.author)">
+                  <span class="avatar avatar--lg" aria-hidden="true">{{ initials(quote.author) }}</span>
+                  <div class="quote-row__body">
+                    <p class="quote-row__text">{{ quote.text }}</p>
+                    <p class="quote-row__author">{{ quote.author }}</p>
+                  </div>
+                  <div class="quote-row__side">
+                    @if (store.isAdded(quote.id)) {
+                      <span class="quote-row__added">Added by you</span>
+                    }
+                    <span class="quote-row__id">#{{ quote.id }}</span>
+                    <a
+                      class="btn quote-row__view"
+                      [routerLink]="['/quotes', quote.id]"
+                      [attr.aria-label]="'View details of quote ' + quote.id + ' by ' + quote.author"
+                      >View details ›</a
+                    >
+                    <button
+                      type="button"
+                      class="btn quote-row__delete"
+                      [disabled]="store.isDeleting(quote.id)"
+                      [attr.aria-label]="'Delete quote ' + quote.id + ' by ' + quote.author"
+                      (click)="askDelete(quote, deleteDialog)"
+                    >
+                      {{ store.isDeleting(quote.id) ? 'Deleting…' : 'Delete' }}
+                    </button>
+                  </div>
+                </article>
+              </li>
+            } @empty {
+              <li class="state state--empty state--inline">
+                <div>
+                  <h3>No quotes on this page match “{{ searchTerm() }}”</h3>
+                  <p>A name search covers the page shown. A quote # finds any quote.</p>
+                  <button type="button" class="btn" (click)="clearSearch()">Clear search</button>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      }
+    }
+
+    @if (searchedId() === null) {
+      <nav class="pager" aria-label="Pages">
+        <button type="button" class="btn btn--ghost" [disabled]="!store.canGoBack()" (click)="goTo(store.page() - 1, listPanel)">
+          ‹ Previous
+        </button>
+        <span class="pager__label" aria-live="polite">{{ pageLabel() }}</span>
+        <button type="button" class="btn btn--ghost" [disabled]="!store.canGoForward()" (click)="goTo(store.page() + 1, listPanel)">
+          Next ›
+        </button>
+      </nav>
+    }
+  </section>
+</main>
+
+<!-- ================= DELETE: ask first. showModal() keeps focus inside, and Esc cancels. ================= -->
+<dialog
+  #deleteDialog
+  class="confirm"
+  role="alertdialog"
+  aria-labelledby="delete-title"
+  aria-describedby="delete-text"
+>
+  <h2 id="delete-title">Are you sure you want to delete this quote?</h2>
+  <div id="delete-text">
+    @if (toDelete(); as quote) {
+      <p class="confirm__quote">“{{ quote.text }}”</p>
+      <p class="confirm__author">{{ quote.author }} · #{{ quote.id }}</p>
+    }
+    <p>You can’t undo this.</p>
+  </div>
+  <div class="confirm__actions">
+    <button type="button" class="btn btn--ghost" autofocus (click)="deleteDialog.close()">Cancel</button>
+    <button type="button" class="btn confirm__delete" (click)="confirmDelete(deleteDialog)">Yes, delete</button>
+  </div>
+</dialog>

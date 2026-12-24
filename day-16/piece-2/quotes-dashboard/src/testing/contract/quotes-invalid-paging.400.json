@@ -1,0 +1,13 @@
+{
+  "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  "title": "One or more validation errors occurred.",
+  "status": 400,
+  "errors": {
+    "page": [
+      "Page must be greater than or equal to 1."
+    ],
+    "size": [
+      "Size must be between 1 and 100."
+    ]
+  }
+}
