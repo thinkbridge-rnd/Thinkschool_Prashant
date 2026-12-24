@@ -1,0 +1,82 @@
+<header class="hero">
+  <div class="hero__inner">
+    <div>
+      <p class="eyebrow">Quotes Dashboard</p>
+      <h1>{{ id() === null ? 'Quote' : 'Quote #' + id() }}</h1>
+    </div>
+    <a class="btn btn--light back" routerLink="/quotes">‹ All quotes</a>
+  </div>
+</header>
+
+<main class="page">
+  <section class="panel" aria-label="Quote" aria-live="polite" [style.view-transition-name]="transitionName()">
+    @switch (state().status) {
+      @case ('idle') {
+        <div class="state state--error" role="alert">
+          <div class="state__icon" aria-hidden="true">!</div>
+          <div>
+            <h2>Invalid quote id</h2>
+            <p>A quote id is a whole number of 1 or more, as in /quotes/5.</p>
+          </div>
+        </div>
+      }
+      @case ('loading') {
+        <p class="visually-hidden" role="status">Loading quote #{{ id() }}…</p>
+        <div class="detail skeleton skeleton--detail" aria-hidden="true">
+          <span class="skeleton__line"></span>
+          <span class="skeleton__line"></span>
+          <span class="skeleton__line skeleton__line--short"></span>
+        </div>
+      }
+      @case ('error') {
+        @if (failure(); as failure) {
+          <div
+            class="state"
+            [class.state--error]="!failure.notFound"
+            [class.state--empty]="failure.notFound"
+            role="alert"
+          >
+            <div class="state__icon" aria-hidden="true">{{ failure.notFound ? '?' : '!' }}</div>
+            <div>
+              <h2>{{ failure.notFound ? 'Quote not found' : 'Couldn’t load this quote' }}</h2>
+              <p>{{ failure.message }}</p>
+              @if (!failure.notFound) {
+                <button type="button" class="btn" (click)="retry()">Try again</button>
+              }
+            </div>
+          </div>
+        }
+      }
+      @case ('loaded') {
+        @if (quote(); as quote) {
+          <article class="detail" [style.--hue]="avatarHue(quote.author)">
+            <span class="detail__mark" aria-hidden="true">“</span>
+            <blockquote class="detail__text">{{ quote.text }}</blockquote>
+            <p class="detail__author">
+              <span class="avatar avatar--xl" aria-hidden="true">{{ initials(quote.author) }}</span>
+              {{ quote.author }}
+            </p>
+          </article>
+          <dl class="facts">
+            <div>
+              <dt>Quote ID</dt>
+              <dd>#{{ quote.id }}</dd>
+            </div>
+            <div>
+              <dt>Name</dt>
+              <dd>{{ quote.author }}</dd>
+            </div>
+            <div>
+              <dt>Owner</dt>
+              <dd>{{ quote.ownerId ?? 'No owner' }}</dd>
+            </div>
+            <div>
+              <dt>Created</dt>
+              <dd>{{ quote.createdAt ? (quote.createdAt | date: 'd MMMM y, h:mm a') : 'Not recorded' }}</dd>
+            </div>
+          </dl>
+        }
+      }
+    }
+  </section>
+</main>
